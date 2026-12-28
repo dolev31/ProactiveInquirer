@@ -1,6 +1,6 @@
 [project]
 name = "proactive-inquirer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Horizontal and vertical proactivity in agents: need graphs that measure what an agent pursues unasked, and Q&D, which trains it."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
@@ -14,8 +14,28 @@ tau2     = ["tau2 @ git+https://github.com/sierra-research/tau2-bench@v1.0.1", "
 pare     = ["proactive-agents-research-environment @ git+https://github.com/deepakn97/pare@main"]
 judge    = ["litellm>=1.40", "pydantic>=2.7"]
 mine     = ["transformers>=4.42", "torch>=2.3", "sentencepiece>=0.2"]
-analysis = ["duckdb>=1.0", "pyarrow>=16", "pandas>=2.2", "scipy>=1.13", "statsmodels>=0.14", "matplotlib>=3.9"]
+# duckdb 2 drops an `isfinite` filter on Parquet, so a NaN is counted in a mean: tests/test_suites_range.py
+analysis = ["duckdb>=1.0,<2", "pyarrow>=16", "pandas>=2.2", "scipy>=1.13", "statsmodels>=0.14", "matplotlib>=3.9"]
 serve    = ["fastapi>=0.111", "uvicorn>=0.30"]
+# Q&D Seek (src/pinq_service): the agent-facing evidence-gathering service.
+service  = ["fastapi>=0.115", "uvicorn>=0.30", "pydantic>=2.8,<2.14", "pydantic-settings>=2.4",
+            # imported directly by pinq_service, not only through fastapi / mcp / jsonschema
+            "starlette>=0.40", "anyio>=4", "jsonschema-specifications>=2023.3",
+            # sources/net.py, sources/mcp.py and schemas.py rely on internals of these four
+            "httpx>=0.28,<0.29", "httpcore>=1.0.7,<2", "mcp>=1.11,<1.12",
+            "jsonschema>=4.22,<4.27", "sse-starlette>=2.1", "prometheus-client>=0.20",
+            # llm.py checks certificates with a function inside litellm (tests/seek/test_llm_connections.py)
+            "rank-bm25>=0.2.2", "litellm>=1.82,<1.83",
+            # pinq_service.bm25: the postings BM25 for hosted collections (was transitive via rank-bm25)
+            "numpy>=1.26",
+            # pinq_adapters.llm.litellm_client (the MeteredClient the service's clients extend)
+            "tenacity>=8.3,<10",
+            # linear-time regexes for third-party tool schemas (pinq_service.schemas)
+            "google-re2>=1.1",
+            # bounded, thread-free DNS for the egress check (pinq_service.egress)
+            "dnspython>=2.6",
+            # PDF text for `pinq-seek index` (pinq_service.ingest.pdftext, imported lazily)
+            "pypdf>=6.0"]
 run      = ["litellm>=1.40", "tenacity>=8.3", "PyYAML>=6"]
 # EVERY MODULE rungs 1-2 ACTUALLY IMPORT. This read
 #   ["torch", "vllm", "trl", "peft", "dspy-ai"]
@@ -26,10 +46,14 @@ run      = ["litellm>=1.40", "tenacity>=8.3", "PyYAML>=6"]
 # `vllm` is kept because rung 3 checks for it, and is marked as rung-3-only.
 train    = ["torch>=2.3", "transformers>=4.42", "trl>=0.9", "peft>=0.11", "datasets>=2.19"]
 train-grpo = ["vllm>=0.9"]  # rung 3 only; train() raises by design until validated
+# Q&D Seek hybrid retrieval (pinq_service.retrieval.embedder.FastEmbedEmbedder, imported lazily):
+# local ONNX embeddings. Not in `service`: it pulls onnxruntime and tokenizers into the image.
+hybrid   = ["fastembed>=0.4"]
 dev      = ["pytest>=8.3", "pytest-cov>=5.0", "hypothesis>=6.100", "import-linter>=2.0", "ruff>=0.9"]
 
 [project.scripts]
 pi = "pi_run.cli:main"
+pinq-seek = "pinq_service.entry:main"
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -46,9 +70,11 @@ where = ["src"]
 # raise MissingPrompt on the first rollout, so they are declared package data, not fixtures.
 [tool.setuptools.package-data]
 pinq = ["prompts/*.txt"]
+pinq_service = ["prompts/*.txt", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["clients/python/src"]  # pinq_seek_client (tests/seek_client): not installed in .venv
 markers = [
   "firewall: gold-leakage firewall guarantees",
   "property: invariants that must hold for all inputs",
@@ -78,7 +104,7 @@ src = ["src", "tests"]
 # on the cluster; their sha256s are recorded in artifacts/seedrep4_20260924/ADDENDUM_A2.md and in
 # the job logs, so `ruff format` or `--fix` would break the only link between a result and the code
 # that produced it. Measured 2026-09-23: all 7 of its .py files would be reformatted and one has 3
-# lint findings (lora_dist_check.py, a copy of the paper lane's scratch script).
+# lint findings (lora_dist_check.py, a copy of the paper's scratch script).
 extend-exclude = ["artifacts", "scripts/seedrep4/hpc"]
 
 [tool.ruff.lint]
@@ -88,12 +114,12 @@ select = ["E4", "E7", "E9", "F", "I"]
 "__init__.py" = ["F401"]
 
 [tool.importlinter]
-root_packages = ["pinq", "pinq_adapters", "pinq_expt", "pi_eval", "pi_run", "pinq_train"]
+root_packages = ["pinq", "pinq_adapters", "pinq_expt", "pi_eval", "pi_run", "pinq_train", "pinq_service"]
 
 [[tool.importlinter.contracts]]
 name = "Nothing outside pi_eval may import pi_eval (the gold firewall)"
 type = "forbidden"
-source_modules = ["pinq", "pinq_adapters", "pinq_expt", "pinq_train"]
+source_modules = ["pinq", "pinq_adapters", "pinq_expt", "pinq_train", "pinq_service"]
 forbidden_modules = ["pi_eval"]
 
 [[tool.importlinter.contracts]]
@@ -113,3 +139,9 @@ name = "Nothing may import pinq_train"
 type = "forbidden"
 source_modules = ["pinq", "pinq_adapters", "pinq_expt", "pi_eval", "pi_run"]
 forbidden_modules = ["pinq_train"]
+
+[[tool.importlinter.contracts]]
+name = "pinq_service never imports the eval, run or training packages"
+type = "forbidden"
+source_modules = ["pinq_service"]
+forbidden_modules = ["pi_eval", "pi_run", "pinq_train"]

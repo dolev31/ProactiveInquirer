@@ -887,7 +887,7 @@ def test_sign_flip_synthesis_defers_without_a_ratio_for_every_suite(gen):
 
 
 def test_sign_flip_synthesis_is_the_strong_claim_when_both_exceed_and_signs_disagree(gen):
-    """The coordinator's own numbers: musique 0.0663 below trend at 7.8x its judged spread,
+    """The authors' own numbers: musique 0.0663 below trend at 7.8x its judged spread,
     strategyqa 0.0202 above trend at 5.3x -- both clear their noise floor, in opposite
     directions. This is the one case that earns the strong "sign flip is the finding" text.
     """

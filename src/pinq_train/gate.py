@@ -2001,7 +2001,7 @@ def run_gate(
         lo, hi = mc["pooled"]["ci_lo"], mc["pooled"]["ci_hi"]
         delta = mc["pooled"]["delta"]
         cap8_value = criteria["evidence_coverage"]["value"]
-        # REFUSAL, 2026-09-19 (coordinator's convention: keep the existing arithmetic exactly
+        # REFUSAL, 2026-09-19 (authors' convention: keep the existing arithmetic exactly
         # as it is -- so it stays byte-identical for the suites it was always safe for -- and
         # make a MISREADING impossible rather than merely documented, by refusing the pooled
         # pass/fail outright when it would be pooling in an unmatched suite). A suite is unsafe

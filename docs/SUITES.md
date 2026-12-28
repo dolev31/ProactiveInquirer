@@ -24,7 +24,7 @@ which the central claim rests on.
 | musique | yes | yes | the only real suite carrying depth ≥ 2; the vertical claim |
 | strategyqa | yes | yes | decomposition is strategic and unstated. **NOT the horizontal claim** — MEASURED 2026-09-19: 0.0% of its 2,290 tasks have `n_facets` >= 2, so `facet_breadth`'s denominator is 1 everywhere and breadth cannot vary. See `artifacts/horizontal_axis_instrument_20260919/` |
 | wiki2 | yes | yes | see below — it carries no claim of its own and is still load-bearing |
-| drgym | **never** | yes | breadth at depth 0, judge-derived; secondary — eval-only by decision (user, 2026-09-15), and no shipped training file ever held a drgym row. **Cannot carry a `facet_breadth` endpoint** — MEASURED 2026-09-19: `n_prereq_edges` = 0 and `n_facets` = 0 on 100% of its 976 tasks; its multiplicity (mean 16.6) is all depth-0 seed nodes, i.e. structure entailed by x alone rather than evidence-seeking branching |
+| drgym | **never** | yes | breadth at depth 0, judge-derived; secondary — eval-only by decision (2026-09-15), and no shipped training file ever held a drgym row. **Cannot carry a `facet_breadth` endpoint** — MEASURED 2026-09-19: `n_prereq_edges` = 0 and `n_facets` = 0 on 100% of its 976 tasks; its multiplicity (mean 16.6) is all depth-0 seed nodes, i.e. structure entailed by x alone rather than evidence-seeking branching |
 | tau2 | **never** | yes | the zero-shot transfer target |
 | tau2_retail | yes | yes | a separate suite id exactly so tau2 can stay untouched |
 | tau2_airline | yes | yes | the second trainable tau2 domain; upstream's own 30/20 split, so a public "train" trace can never land on a task we call test |

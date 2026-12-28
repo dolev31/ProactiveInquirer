@@ -15,7 +15,7 @@ Two things are tested, both because a wrong answer here would look exactly like 
    `test_select_and_contrast_isolates_the_named_checkpoint` pins the right one.
 
 2. `stability_recheck` reports a cell as `undecided` exactly when a near-zero bound's sign is
-   not the same across three reseeds at 50k resamples (the coordinator's rule added to this
+   not the same across three reseeds at 50k resamples (the authors' rule added to this
    lane mid-task, mirroring appendix_training.tex's own "seven distinct cells carry a gated
    lower bound within 0.01 of zero ... four ... agree ... three do not"). Tested by patching
    `select_and_contrast` itself, so the assertion is about the sign-agreement LOGIC and does
@@ -311,7 +311,7 @@ def test_arm_map_names_exactly_the_six_paper_rows() -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# assert_non_vacuous: the coordinator's 2026-09-18 rule, catching exactly the shape of the
+# assert_non_vacuous: the authors' 2026-09-18 rule, catching exactly the shape of the
 # lost-rows compaction defect (a real turns.jsonl on disk next to a zero-stamped parquet row,
 # or asks that score no evidence anywhere).
 

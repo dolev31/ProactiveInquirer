@@ -1,0 +1,15 @@
+# Model weights: the Hugging Face cache (Qwen/Qwen3-8B) and the trained adapters, each at
+# /models/adapters/<served-name>-<adapter_sha>/ (the readiness probe of the API requires the
+# sha in the served path). Stage the adapter here before the first start (docs/SEEK.md).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pinq-seek-models
+  labels:
+    app.kubernetes.io/name: pinq-seek-vllm
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Gi

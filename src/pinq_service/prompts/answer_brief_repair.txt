@@ -1,0 +1,7 @@
+Your reply could not be used as it was.
+
+PROBLEMS
+{{problems}}
+
+Reply again with the complete JSON object only, in the same shape as before: {"answer": ..., "findings": [{"item": "E#", "quote": "..."}], "unknown": [...]}.
+Each quote must be copied word for word from the text of the item it names (not from its title), be at least {{min_chars}} and at most {{max_chars}} characters long, and sit inside one item. Write the whole JSON object again from the evidence: the answer, the findings and the unknown. If no passage of the evidence supports an answer, set "answer" to null and use "findings": [].

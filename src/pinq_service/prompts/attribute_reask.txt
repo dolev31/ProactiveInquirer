@@ -1,0 +1,4 @@
+These claims are not resolved yet:
+{{problems}}
+For each of these claims only, either name the evidence items that support it, each with a quote copied character for character from that item (one contiguous span, at least {{min_chars}} characters), or give "unsupported": true with an empty "support" list when no item supports it. An item whose words you cannot copy exactly does not count as support.
+Reply with JSON only, in the same form as before, with one entry for each of these claims: {"claims": [{"claim": <number>, "support": [{"label": "E#", "quote": "..."}], "unsupported": false}]}

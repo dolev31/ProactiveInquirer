@@ -1,0 +1,58 @@
+# The trained Questioner on a local vLLM server (PINQ_SEEK_PROFILE=selfhosted), layered over
+# compose.yaml; the drafter and the answerer stay on the gateway.
+#
+#   export QUESTIONER_ADAPTER_SHA=c33d3e6e0b7fd666ef99f102e4714849367d55dcbbfc3862a906caf3ec59f5b0  # pragma: allowlist secret
+#   # the measured adapter (Hugging Face dolev31/ProactiveInquirer-Qwen3-8B, seed 1 at the root)
+#   # under ./adapters/<served-name>-<adapter_sha>/ (the probe requires the sha in the path);
+#   # docs/SEEK_QUICKSTART.md, section 5
+#   docker compose -f deploy/compose.yaml -f deploy/compose.selfhosted.yaml up --build
+#
+# A GPU is needed for useful speed (the commented `deploy:` block below).
+
+services:
+  api:
+    environment:
+      PINQ_SEEK_PROFILE: selfhosted
+      PINQ_SEEK_QUESTIONER_MODEL: qwen3-8b-dpo-stacked-notdone-both-s1
+      PINQ_SEEK_QUESTIONER_BASE_URL: http://vllm:8000/v1
+      PINQ_SEEK_QUESTIONER_ADAPTER_SHA: ${QUESTIONER_ADAPTER_SHA:?set QUESTIONER_ADAPTER_SHA}
+    depends_on:
+      vllm:
+        condition: service_healthy
+
+  vllm:
+    # by digest (resolved 2026-11-23); pin to the version the adapter was validated on
+    image: vllm/vllm-openai:v0.10.1.1@sha256:d731ee65c044ae0977421eed3d93f931d4b7d79614394184c939db35b8f28fc2  # pragma: allowlist secret
+    command:
+      - Qwen/Qwen3-8B
+      - --served-model-name
+      - qwen3-8b-base
+      - --enable-lora
+      - --max-lora-rank
+      - "32"
+      - --max-model-len
+      - "32768"
+      - --lora-modules
+      - qwen3-8b-dpo-stacked-notdone-both-s1=/adapters/qwen3-8b-dpo-stacked-notdone-both-s1-${QUESTIONER_ADAPTER_SHA:?set QUESTIONER_ADAPTER_SHA}
+    volumes:
+      - ./adapters:/adapters:ro
+      - hf-cache:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/models', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 300s
+      retries: 5
+    # A GPU is needed for useful speed. With the NVIDIA container toolkit, uncomment:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    ipc: host
+    restart: unless-stopped
+
+volumes:
+  hf-cache:

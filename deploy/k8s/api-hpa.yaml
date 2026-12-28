@@ -1,0 +1,44 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: pinq-seek-api
+  labels:
+    app.kubernetes.io/name: pinq-seek-api
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: pinq-seek-api
+  minReplicas: 3  # the Deployment sets no replicas: this is the count
+  maxReplicas: 10
+  behavior:
+    scaleDown:
+      # A replica draining takes up to terminationGracePeriodSeconds: scale down slowly.
+      stabilizationWindowSeconds: 600
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    # Runs are mostly waiting on models, so CPU understates load. The better signal is the
+    # `seek_inflight` gauge (runs executing per replica; at most PINQ_SEEK_POOL_SIZE). It
+    # needs a custom-metrics adapter (e.g. prometheus-adapter) exposing it as a pods metric:
+    #   rules:
+    #     - seriesQuery: 'seek_inflight{namespace!="",pod!=""}'
+    #       resources: {overrides: {namespace: {resource: namespace}, pod: {resource: pod}}}
+    #       metricsQuery: 'avg_over_time(seek_inflight{<<.LabelMatchers>>}[2m])'
+    # Then uncomment (scale out at 60% of pool_size 32):
+    # - type: Pods
+    #   pods:
+    #     metric:
+    #       name: seek_inflight
+    #     target:
+    #       type: AverageValue
+    #       averageValue: "19"

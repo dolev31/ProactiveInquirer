@@ -1,0 +1,79 @@
+# Who may reach the API, and what the API may reach.
+#
+# /metrics: tenant ids are metric labels, so only the monitoring namespace may scrape it.
+# A NetworkPolicy works on ports, not paths, and /metrics shares port 8080 with the API, so
+# this policy admits exactly two client namespaces (the ingress controller's, for the API,
+# and monitoring, for scraping) and the rest is layered on top:
+#   - the ingress must not route /metrics (route /v1/ and /mcp only; docs/SEEK.md);
+#   - /metrics requires the bearer PINQ_SEEK_METRICS_TOKEN (pinq-seek-secrets).
+# Adjust the two namespace names to your cluster.
+#
+# Edits a cluster may need (docs/SEEK.md, "Network policy"):
+#   - NodeLocal DNSCache: DNS goes to a link-local address (often 169.254.20.10), which the
+#     kube-dns rule below does not match; add an ipBlock rule for <that address>/32, port 53.
+#   - IPv6: ipBlock 0.0.0.0/0 matches IPv4 only. For IPv6 sources add a second ipBlock
+#     `::/0` excepting fc00::/7, fe80::/10, ::1/128 and ::ffff:0:0/96.
+#   - Non-443 egress: a host or port allowlisted in PINQ_SEEK_EGRESS_ALLOW_HOSTS / _PORTS
+#     (e.g. "search.internal:8443") also needs its port (and, if private, its CIDR) here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pinq-seek-api
+  labels:
+    app.kubernetes.io/name: pinq-seek-api
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pinq-seek-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    # DNS (the egress check resolves caller source hosts; dnspython by default).
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # The Questioner.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pinq-seek-vllm
+      ports:
+        - port: 8000
+          protocol: TCP
+    # The LLM gateway and callers' http/mcp sources: public https. Private, link-local
+    # (cloud metadata) and CGNAT ranges are excluded here as well as by the service's own
+    # SSRF policy. A gateway on a private address needs its own rule (its CIDR, port 443);
+    # sources on allowlisted private hosts or ports need theirs (PINQ_SEEK_EGRESS_ALLOW_*).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+      ports:
+        - port: 443
+          protocol: TCP

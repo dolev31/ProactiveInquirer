@@ -1520,7 +1520,7 @@ def test_the_matched_cost_rule_refuses_a_checkpoint_that_outspends_its_baseline(
     6.4-6.9 questions against the prompted baseline's ~6, so a majority of its StrategyQA
     task-pairs hit exactly this branch: `n_baseline_shorter_than_k` 138 of 200).
 
-    The coordinator's convention (2026-09-19): keep the ORIGINAL arithmetic exactly as it was
+    The authors' convention (2026-09-19): keep the ORIGINAL arithmetic exactly as it was
     (`0.8 - 0.5 = +0.3`, the checkpoint's own six-question terminal minus the baseline's own
     two-question terminal -- still computed, still the `value` on this criterion, so every
     already-published verdict reproduces bit for bit), ADD a symmetric reading beside it under

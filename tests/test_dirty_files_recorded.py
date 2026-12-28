@@ -305,7 +305,7 @@ def test_a_manifest_cannot_be_given_the_file_list_at_all() -> None:
 
 
 def test_a_manifest_from_a_dirty_tree_names_the_real_files(tmp_path) -> None:
-    """The coordinator's endpoint: the run record itself names them, not just the refusal.
+    """The authors' endpoint: the run record itself names them, not just the refusal.
 
     Driven from a real repository rather than a literal, so what lands on the manifest is
     whatever `git_info` actually recovered -- the two halves cannot drift apart and agree.

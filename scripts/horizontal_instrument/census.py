@@ -10,7 +10,7 @@ is analysis tooling under `scripts/`, not one of the root packages
 (`pyproject.toml` `[[tool.importlinter.contracts]]`, name "Nothing outside pi_eval may import
 pi_eval (the gold firewall)") names as forbidden sources, so importing `pi_eval` here does not
 touch that contract; `lint-imports` is re-run after this file is written to confirm it still
-prints "Contracts: 4 kept, 0 broken".
+prints "Contracts: 5 kept, 0 broken".
 
 For every suite with a gold graph file on disk, and for `DEFAULT_GRAPH_VERSION` ("v1", pinned
 in `pi_eval.score`, the version this paper's stores score against) unless a suite ships no v1,

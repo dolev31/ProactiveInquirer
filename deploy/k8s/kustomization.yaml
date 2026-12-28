@@ -1,0 +1,31 @@
+# Q&D Seek, kustomize base:  kubectl apply -k deploy/k8s   (or an overlay of your own)
+#
+# Created outside this base (secrets never live in the repository), see docs/SEEK.md,
+# "Deploying on Kubernetes":
+#   secret pinq-seek-secrets  keys: gateway-api-key, answer-nonce-secret, metrics-token
+#   secret pinq-seek-tenants  key:  tenants.json
+# The models PVC must hold the Questioner adapter at /models/adapters/<name>-<adapter_sha>.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pinq-seek
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - runstore-pvc.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - api-hpa.yaml
+  - api-pdb.yaml
+  - api-networkpolicy.yaml
+  - vllm-pvc.yaml
+  - vllm-deployment.yaml
+  - vllm-service.yaml
+  - vllm-networkpolicy.yaml
+images:
+  # Deploy by DIGEST, never by tag. After building and pushing the image:
+  #   kustomize edit set image pinq-seek=<registry>/pinq-seek@sha256:<digest>
+  # (`docker buildx imagetools inspect <registry>/pinq-seek:<commit>` prints the digest).
+  # The placeholder below is not a valid digest, so an unedited base fails to pull.
+  - name: pinq-seek
+    newName: registry.example/pinq-seek
+    digest: sha256:REPLACE_WITH_THE_PUSHED_IMAGE_DIGEST

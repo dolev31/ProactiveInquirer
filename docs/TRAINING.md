@@ -6,8 +6,8 @@ not. The rungs that need a GPU have **never been executed**: this project has no
 in the "status" column of the table below and repeated in each rung's own section.
 
 The governing constraint: **`pinq_train` never imports `pi_eval`, and nothing imports
-`pinq_train`.** The trainer reaches a score only over HTTP, through `src/pi_run/serve/`. Four
-import-linter contracts hold it, and `make gate` prints `Contracts: 4 kept, 0 broken`.
+`pinq_train`.** The trainer reaches a score only over HTTP, through `src/pi_run/serve/`. Five
+import-linter contracts hold it, and `make gate` prints `Contracts: 5 kept, 0 broken`.
 
 ---
 
@@ -1618,7 +1618,7 @@ exists in code.
 ## 10. Verification, as run on 2026-08-24
 
 ```bash
-make fmt && make gate ; echo "GATE=$?"      # 0, and "Contracts: 4 kept, 0 broken"
+make fmt && make gate ; echo "GATE=$?"      # 0, and "Contracts: 5 kept, 0 broken"
 .venv/bin/python -m pytest -q
 .venv/bin/pi train status
 .venv/bin/pi train export --kind both --gold-root "$PWD/data/gold"

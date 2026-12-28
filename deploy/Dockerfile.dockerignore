@@ -1,0 +1,11 @@
+# BuildKit reads <Dockerfile>.dockerignore: only what the image copies is sent.
+*
+!pyproject.toml
+!README.md
+!src
+!deploy/requirements.service.lock
+!deploy/requirements.build.lock
+!deploy/requirements.hybrid.lock
+!deploy/install.sh
+**/__pycache__
+**/*.egg-info

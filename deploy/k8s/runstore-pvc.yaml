@@ -1,0 +1,28 @@
+# The run store, the hosted collections, and the idempotency claims, SHARED by every API
+# replica. This is the safe default and it has a precondition: the storage class must
+# provide ReadWriteMany on a filesystem that carries POSIX record locks ACROSS NODES (CephFS;
+# NFSv4 with locking enabled); docs/SEEK.md says how to try one. Claims
+# are decided under such locks, and a claim is free when its process holds none (it ended).
+# On storage that keeps locks to one node, a repeat that reaches another replica while the
+# first request runs is a second run, and nothing reports it.
+#
+# No RWX class? The PVC stays Pending and nothing starts (fail closed, not split-brain).
+# Then choose deliberately (docs/SEEK.md, "Run store and idempotency across replicas"):
+#   - one replica (patch replicas: 1, HPA maxReplicas: 1, PDB minAvailable: 0), RWO; or
+#   - per-replica RWO volumes (a StatefulSet) behind an ingress that hashes on the
+#     Authorization header, so a tenant's requests, retries and GETs reach one replica.
+#     Idempotency then holds per replica only, and a rebalance (scale, restart onto another
+#     replica) makes that tenant's earlier runs 404 on its new replica.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pinq-seek-store
+  labels:
+    app.kubernetes.io/name: pinq-seek
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  accessModes: [ReadWriteMany]
+  # storageClassName: cephfs  # a class whose filesystem carries record locks across nodes
+  resources:
+    requests:
+      storage: 50Gi

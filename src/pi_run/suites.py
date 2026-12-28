@@ -261,7 +261,7 @@ REGISTRY: Mapping[str, SuiteSpec] = {
             "which is why it is the suite whose sigma_J had to be measured before any of "
             "its numbers were reportable. Offline replay by default; PI_DRGYM_ONLINE=1 "
             "re-queries the hosted index.\n"
-            "EVAL-ONLY BY DECISION (user, 2026-09-15), not by a property of the dataset the "
+            "EVAL-ONLY BY DECISION (2026-09-15), not by a property of the dataset the "
             "way frames is. `mines_training_data` was ALREADY False here, so this flag did "
             "not move and `audit()` was clean before and after; what changed is that the "
             "suite entered `pinq.splitting.EVAL_ONLY_SUITES`, which is the difference "

@@ -5,13 +5,24 @@ __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
+.hypothesis/
 .ruff_cache/
 .coverage
 htmlcov/
 .DS_Store
 
+# Builds of the packages
+/build/
+/clients/python/build/
+
 # Secrets
 .env
+*.key
+deploy/seek.env
+
+# The service's local state (`pinq-seek up`) and downloaded adapters
+var/
+deploy/adapters/
 
 # Generated outputs: content-addressed and regenerable, never tracked
 runs/
@@ -24,4 +35,4 @@ artifacts/
 
 # Data. Upstream corpus text may not be redistributed (docs/DATA.md), and the gold graphs and
 # canary nonces are the evaluation firewall, so nothing under data/ is ever tracked.
-data/
+/data/

@@ -1,0 +1,44 @@
+[
+  {
+    "question": "I have been here for 2 years and 10 months and I am giving my two weeks' notice on Monday. How much of my unused PTO is paid out?",
+    "unasked": "The 401(k) employer match is forfeited in full on leaving before 3 years of service; 2 months more and it is vested.",
+    "answer_in": "03_pto_policy.md, sections 3 and 4",
+    "unasked_in": "04_retirement_401k_plan.md, section 4"
+  },
+  {
+    "question": "We got married 25 days ago. What does the Enhanced PPO cost per month for a family?",
+    "unasked": "Coverage can change only within 30 days of the marriage, with documents, so 5 days are left; after that not before open enrollment (November 1-15).",
+    "answer_in": "02_health_insurance_plan.md, Plan Options, Option B",
+    "unasked_in": "02_health_insurance_plan.md, Plan Options (introduction) and Qualifying Life Events"
+  },
+  {
+    "question": "I started at Acme three weeks ago. How far in advance do I have to request a week off next month?",
+    "unasked": "New hires cannot use PTO during their first 90 days, and next month is inside them.",
+    "answer_in": "03_pto_policy.md, section 2",
+    "unasked_in": "03_pto_policy.md, section 1"
+  },
+  {
+    "question": "I have been at Acme for four years. I asked in Workday for four days of PTO that start three weeks from today, and my manager has approved it. Was that enough notice?",
+    "unasked": "nothing",
+    "answer_in": "03_pto_policy.md, section 2 (2 weeks for 3 or more days; the 90 days of section 1 are long past)",
+    "unasked_in": ""
+  },
+  {
+    "question": "Which holidays does Acme observe in 2026?",
+    "unasked": "nothing",
+    "answer_in": "03_pto_policy.md, section 6",
+    "unasked_in": ""
+  },
+  {
+    "question": "When are salaried employees paid if payday falls on a holiday?",
+    "unasked": "nothing",
+    "answer_in": "01_employee_handbook.md, section 2",
+    "unasked_in": ""
+  },
+  {
+    "question": "Thanks, that helps!",
+    "unasked": "nothing",
+    "answer_in": "",
+    "unasked_in": ""
+  }
+]

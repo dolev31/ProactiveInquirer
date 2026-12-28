@@ -608,7 +608,7 @@ def test_main_wires_a_dirty_git_state_into_every_spec(monkeypatch, tmp_path):
     assert seen[0].code_version == "dirtyfeed1234"
 
 
-# ------------------------------------- the launcher refuses on its own wiring (coordinator's addition)
+# ------------------------------------- the launcher refuses on its own wiring (authors' addition)
 
 
 def test_the_launcher_refuses_when_specs_come_out_dirty_on_a_clean_tree(monkeypatch, tmp_path):

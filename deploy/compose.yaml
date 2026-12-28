@@ -1,0 +1,60 @@
+# Q&D Seek, locally, with only a gateway API key (PINQ_SEEK_PROFILE=gateway): every role on
+# an OpenAI-compatible gateway, the Questioner prompted (docs/SEEK_QUICKSTART.md).
+#
+#   cp deploy/seek.env.example deploy/seek.env     # then edit it: three required lines, and your
+#                                                  # provider's model names (never commit it)
+#   (umask 077; python3 -c "import secrets; print(secrets.token_urlsafe(32))" > dev.key)
+#   docker compose -f deploy/compose.yaml run --rm -T api tenants add --id dev --key-file /dev/stdin < dev.key
+#   docker compose -f deploy/compose.yaml run --rm -v "$PWD/my-docs:/docs:ro" api index /docs --tenant dev --name my-docs --default
+#   docker compose -f deploy/compose.yaml run --rm api doctor
+#   docker compose -f deploy/compose.yaml up -d --build
+#
+# The trained Questioner on a local vLLM instead (a GPU; the adapter under ./adapters):
+#   docker compose -f deploy/compose.yaml -f deploy/compose.selfhosted.yaml up --build
+# Each step is explained in docs/SEEK_QUICKSTART.md, "With Docker Compose" and section 5.
+
+name: pinq-seek
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:  # hybrid retrieval, opt-in (docs/SEEK_HYBRID.md, "In the container image")
+        EXTRAS: ${SEEK_IMAGE_EXTRAS:-}
+        EMBED_MODEL: ${SEEK_IMAGE_EMBED_MODEL:-}
+    image: pinq-seek:local
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - path: ./seek.env  # PINQ_SEEK_LLM_BASE_URL, LITELLM_API_KEY, PINQ_SEEK_ANSWER_NONCE_SECRET
+        required: true
+    environment:
+      PINQ_SEEK_PROFILE: gateway
+      # tenants.json on the tenants volume, written by `pinq-seek tenants add` / `index`
+      PINQ_SEEK_TENANTS_FILE: /var/lib/pinq-seek/tenants/tenants.json
+      PINQ_SEEK_POOL_SIZE: "8"
+    ulimits:
+      nofile:  # serve needs >= 3488 descriptors with the defaults
+        soft: 4096
+        hard: 4096
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    volumes:
+      - runstore:/var/lib/pinq-seek/runs
+      - collections:/var/lib/pinq-seek/collections
+      - tenants:/var/lib/pinq-seek/tenants
+      - models:/var/lib/pinq-seek/models  # fastembed's model; unused without hybrid
+    restart: unless-stopped
+    # A stop lets the requests in flight be answered (shutdown_grace_s, 330 s); Docker's own 10 s
+    # would kill them. With nothing in flight it ends in a few seconds.
+    stop_grace_period: 350s
+
+volumes:
+  runstore:
+  collections:
+  tenants:
+  models:

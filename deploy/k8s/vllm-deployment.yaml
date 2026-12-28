@@ -1,0 +1,166 @@
+# The trained Questioner: Qwen3-8B with its LoRA adapter, served by vLLM. Thinking is turned
+# off per request by the API (chat_template_kwargs.enable_thinking = false), as the adapter
+# was trained; the API's probe refuses readiness if the Questioner answers with thinking.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pinq-seek-vllm
+  labels:
+    app.kubernetes.io/name: pinq-seek-vllm
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # one GPU, one RWO volume: never two pods at once
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pinq-seek-vllm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pinq-seek-vllm
+        app.kubernetes.io/part-of: pinq-seek
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000  # the models PVC
+        seccompProfile:
+          type: RuntimeDefault
+      # The adapter on the volume must be the one the configuration names: the sha256 of its
+      # adapter_model.safetensors is the configmap's PINQ_SEEK_QUESTIONER_ADAPTER_SHA. A mismatch keeps the
+      # pod from starting (the API's probe checks the served PATH; this checks the BYTES).
+      initContainers:
+        - name: verify-adapter
+          image: vllm/vllm-openai:v0.10.1.1@sha256:d731ee65c044ae0977421eed3d93f931d4b7d79614394184c939db35b8f28fc2  # pragma: allowlist secret
+          command:
+            - sh
+            - -c
+            - >-
+              f="/models/adapters/$ADAPTER_NAME-$ADAPTER_SHA/adapter_model.safetensors";
+              echo "$ADAPTER_SHA  $f" | sha256sum -c - || {
+              echo "adapter at $f does not hash to the configured sha" >&2; exit 1; }
+          env:
+            - name: ADAPTER_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: pinq-seek-config
+                  key: PINQ_SEEK_QUESTIONER_MODEL
+            - name: ADAPTER_SHA
+              valueFrom:
+                configMapKeyRef:
+                  name: pinq-seek-config
+                  key: PINQ_SEEK_QUESTIONER_ADAPTER_SHA
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      # nodeSelector:
+      #   nvidia.com/gpu.present: "true"
+      # tolerations:
+      #   - key: nvidia.com/gpu
+      #     operator: Exists
+      #     effect: NoSchedule
+      containers:
+        - name: vllm
+          # By digest (resolved 2026-11-23). Pin to the vLLM version the adapter was validated
+          # on; bump deliberately.
+          image: vllm/vllm-openai:v0.10.1.1@sha256:d731ee65c044ae0977421eed3d93f931d4b7d79614394184c939db35b8f28fc2  # pragma: allowlist secret
+          args:
+            - Qwen/Qwen3-8B
+            - --served-model-name
+            - qwen3-8b-base
+            - --enable-lora
+            - --max-lora-rank
+            - "32"
+            - --max-loras
+            - "1"
+            - --max-model-len
+            - "32768"
+            - --port
+            - "8000"
+            - --lora-modules
+            # <served name>=<path containing the adapter's sha>, both from the ConfigMap
+            # (kubelet expands $(VAR) in args), so the sha is configured in one place.
+            - $(ADAPTER_NAME)=/models/adapters/$(ADAPTER_NAME)-$(ADAPTER_SHA)
+          env:
+            - name: ADAPTER_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: pinq-seek-config
+                  key: PINQ_SEEK_QUESTIONER_MODEL
+            - name: ADAPTER_SHA
+              valueFrom:
+                configMapKeyRef:
+                  name: pinq-seek-config
+                  key: PINQ_SEEK_QUESTIONER_ADAPTER_SHA
+            - name: HF_HOME
+              value: /models/hf
+            # vLLM, torch and triton write compile caches under HOME: a writable emptyDir, as
+            # the container runs as uid 1000 (the image's /root is not writable to it).
+            - name: HOME
+              value: /home/vllm
+            # With the weights pre-staged in /models/hf, set this to "1" and drop the
+            # NetworkPolicy's egress to the Hub.
+            - name: HF_HUB_OFFLINE
+              value: "0"
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: "4"
+              memory: 32Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 48Gi
+              nvidia.com/gpu: 1
+          startupProbe:  # weights download and load: allow up to 30 minutes
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 180
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: shm
+              mountPath: /dev/shm
+            - name: home
+              mountPath: /home/vllm
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: pinq-seek-models
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Gi
+        - name: home
+          emptyDir:
+            sizeLimit: 20Gi

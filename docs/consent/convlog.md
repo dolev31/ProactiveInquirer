@@ -7,8 +7,7 @@ sources:
 - the owner's own local session store at `~/.claude/projects/` (12 files, 10 usable).
 
 The session that is being written while the suite is built is excluded from the second source.
-A live file is not a transcript of a finished conversation, and this one contains a credential
-the owner pasted into the chat.
+A live file is not a transcript of a finished conversation.
 
 The owner of those sessions is the author of this repository. On 2026-09-02 they stated, in
 the working session that built this suite, that the transcripts are their own and that this

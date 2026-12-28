@@ -289,7 +289,7 @@ def _lora_capacity_via_meta_device(model_id: str) -> dict:
 
 def test_qwen3_8b_trainable_and_total_match_the_measured_cross_check():
     """SOURCED, independently, to a second script this repo does not own: a cluster-resident
-    probe at `/tmp/pinq-hpc/probe_qwen_lora.py` (login node, read there by the coordinator, not
+    probe at `/tmp/pinq-hpc/probe_qwen_lora.py` (login node, read there by the authors, not
     by this test suite -- out of reach of the "no cluster" constraint this file is written
     under). Its method, reported verbatim: offline HF cache, `CUDA_VISIBLE_DEVICES` emptied,
     `AutoConfig.from_pretrained("Qwen/Qwen3-8B")`, `init_empty_weights()` +
@@ -326,7 +326,7 @@ def test_granite_3_3_8b_total_requires_the_tie_weights_call_to_be_correct():
     THIS FIGURE'S EARLIER CITATION IS SUPERSEDED. 8,269,824,000 total / 98,959,360 trainable /
     1.1966% had been reported elsewhere as this architecture's count, attributed to the same
     cluster probe that produced the Qwen figure above. It is not: that probe only ever contained
-    Qwen (verified by the coordinator directly, who has cluster access and read the one Python
+    Qwen (verified by the authors directly, who has cluster access and read the one Python
     file at that path; this test suite does not and did not access the cluster to check). No
     second script for Granite exists anywhere reachable. Under rule 1 that made the 1.1966%
     figure, as originally cited, a number without provenance -- the citation is withdrawn, not

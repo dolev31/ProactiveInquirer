@@ -85,6 +85,10 @@ class SynthSuite:
             tokens[u.uid] = d["key_token"]
         return units, tokens
 
+    def units(self, tid: TaskId) -> tuple[EvidenceUnit, ...]:
+        """The task's records, in pool order (as ParagraphSuite.units)."""
+        return tuple(self._units(tid)[0])
+
     def view(self, tid: TaskId) -> TaskView:
         return make_view(
             task_id=tid,

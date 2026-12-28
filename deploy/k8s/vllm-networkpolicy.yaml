@@ -1,0 +1,48 @@
+# Only the API reaches the Questioner (vLLM has no authentication of its own). Egress: DNS
+# and https to the Hugging Face Hub for the first weights download; with the weights
+# pre-staged (HF_HUB_OFFLINE=1) remove the https rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pinq-seek-vllm
+  labels:
+    app.kubernetes.io/name: pinq-seek-vllm
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pinq-seek-vllm
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pinq-seek-api
+      ports:
+        - port: 8000
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+      ports:
+        - port: 443
+          protocol: TCP

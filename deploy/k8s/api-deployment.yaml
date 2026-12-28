@@ -1,0 +1,156 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pinq-seek-api
+  labels:
+    app.kubernetes.io/name: pinq-seek-api
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  # No `replicas`: the HPA owns the count (min 3). A replicas field here would reset the
+  # Deployment to it on every `kubectl apply`, fighting the autoscaler.
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pinq-seek-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pinq-seek-api
+        app.kubernetes.io/part-of: pinq-seek
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      # One budget (docs/SEEK.md, "Shutdown"): preStop 5 s (endpoints drain), then
+      # shutdown_grace_s (330) for the requests in flight to be answered and their runs to be
+      # stored. 360 >= 5 + 330 with margin; below it, SIGKILL cuts runs and answers.
+      terminationGracePeriodSeconds: 360
+      automountServiceAccountToken: false
+      # Kubernetes would add variables for each Service of the namespace, such as PINQ_SEEK_API_PORT,
+      # and the service refuses to start on a PINQ_SEEK_* variable that it does not know.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001  # the PVC and the tenants Secret are readable by the service's group
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pinq-seek-api
+      containers:
+        - name: api
+          image: pinq-seek
+          imagePullPolicy: IfNotPresent
+          args: ["serve", "--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pinq-seek-config
+          env:
+            # The gateway key, in the variable PINQ_SEEK_LLM_API_KEY_ENV names.
+            - name: LITELLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: pinq-seek-secrets
+                  key: gateway-api-key
+            - name: PINQ_SEEK_ANSWER_NONCE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: pinq-seek-secrets
+                  key: answer-nonce-secret
+            - name: PINQ_SEEK_METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: pinq-seek-secrets
+                  key: metrics-token
+          # Memory: hosted collection indexes up to PINQ_SEEK_HOSTED_CACHE_BYTES (1.5 GiB of
+          # estimated index) plus one index build in flight (~1 GiB for a 64 MiB collection)
+          # plus runs. Raise both with the cache setting.
+          # CPU: a local embedder (hybrid collections) computes with as many threads as the CPU
+          # limit allows, not with one for each core of the node; `pinq-seek doctor` prints it.
+          resources:
+            requests:
+              cpu: "1"
+              memory: 3Gi
+            limits:
+              cpu: "4"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # File descriptors: serve needs RLIMIT_NOFILE >= 3488 with these settings and
+          # raises its soft limit itself up to the HARD limit, which Kubernetes cannot set:
+          # it is the container runtime's (containerd and CRI-O default to 1048576 on most
+          # distributions). serve logs the breakdown at start, lowers a derived connection
+          # limit to fit, or refuses with the remedy. See docs/SEEK.md, "File descriptors".
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # Liveness must not kill a replica that is merely saturated. At the connection cap
+          # (PINQ_SEEK_MAX_CONNECTIONS) uvicorn answers 503 to every request, /healthz included,
+          # before any route runs, so no separate liveness path would avoid it. Hence: the cap is
+          # sized well above pool_size + waiting requests (1024 vs 32), and the probe tolerates
+          # 2 minutes of failures (8 x 15 s) before a restart. A hung event loop still fails it.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+          readinessProbe:
+            httpGet:
+              path: /readyz  # the Questioner probe and the run store; never saturation
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          volumeMounts:
+            - name: store
+              mountPath: /var/lib/pinq-seek/runs
+              subPath: runs
+            - name: store
+              mountPath: /var/lib/pinq-seek/collections
+              subPath: collections
+            # As a directory, never subPath: kubelet then swaps in an updated Secret and the
+            # service re-reads the tenants file within about a second of the change.
+            - name: tenants
+              mountPath: /etc/pinq-seek/tenants
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: store
+          persistentVolumeClaim:
+            claimName: pinq-seek-store
+        - name: tenants
+          secret:
+            secretName: pinq-seek-tenants
+            defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

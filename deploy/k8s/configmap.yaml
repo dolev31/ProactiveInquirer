@@ -1,0 +1,53 @@
+# Non-secret settings (docs/SEEK.md, "Configuration reference"). Every PINQ_SEEK_* variable
+# must be a Settings field: an unknown one refuses to start (a typo is not ignored).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pinq-seek-config
+  labels:
+    app.kubernetes.io/name: pinq-seek
+    app.kubernetes.io/part-of: pinq-seek
+data:
+  # Defaults for every role (docs/SEEK.md, "Profiles"). This base deploys vLLM, so selfhosted;
+  # the values below are what that profile sets, stated so a change is reviewed. A gateway-only
+  # overlay sets gateway, deletes the four PINQ_SEEK_QUESTIONER_* / SELF_HOSTED_MODELS keys and
+  # the vllm-* resources.
+  PINQ_SEEK_PROFILE: selfhosted
+  # The trained Questioner on the vLLM Deployment (served LoRA name, bare: litellm_proxy).
+  PINQ_SEEK_QUESTIONER_MODEL: qwen3-8b-dpo-stacked-notdone-both-s1
+  PINQ_SEEK_QUESTIONER_BASE_URL: http://pinq-seek-vllm:8000/v1
+  # The measured adapter (s1; HF dolev31/ProactiveInquirer-Qwen3-8B, seed 1 at the root):
+  # sha256(adapter_model.safetensors); the probe requires it in the served adapter path.
+  PINQ_SEEK_QUESTIONER_ADAPTER_SHA: "c33d3e6e0b7fd666ef99f102e4714849367d55dcbbfc3862a906caf3ec59f5b0"  # pragma: allowlist secret
+  PINQ_SEEK_SELF_HOSTED_MODELS: '["qwen3-8b-dpo-stacked-notdone-both-s1"]'
+  # Drafter, answerer, router: the gateway. Its key is in the variable named below.
+  PINQ_SEEK_LLM_BASE_URL: https://llm-gateway.example/v1  # your gateway
+  PINQ_SEEK_LLM_API_KEY_ENV: LITELLM_API_KEY
+  PINQ_SEEK_DRAFTER_MODEL: openai/aws/gpt-oss-120b
+  PINQ_SEEK_ANSWERER_MODEL: openai/aws/gpt-oss-120b
+  PINQ_SEEK_ROUTER_MODEL: openai/aws/gpt-oss-120b
+  PINQ_SEEK_ANSWERER_MODE: citing
+  # The deadline of a request that names none: 60 s (the service's own default, stated
+  # here so a change is reviewed). Whatever it is, the fronting
+  # proxy's read timeout must exceed the LONGEST deadline a request may name (300 s) +
+  # answer_grace_s (2 s) + a few seconds (docs/SEEK.md, "Deployment").
+  PINQ_SEEK_DEFAULT_DEADLINE_MS: "60000"
+  # Storage (the PVC and the tenants Secret mounts in api-deployment.yaml).
+  PINQ_SEEK_RUNSTORE_DIR: /var/lib/pinq-seek/runs
+  PINQ_SEEK_COLLECTIONS_DIR: /var/lib/pinq-seek/collections
+  PINQ_SEEK_TENANTS_FILE: /etc/pinq-seek/tenants/tenants.json
+  # Capacity. pool_size runs per replica; max_connections must stay well above pool_size
+  # plus the requests expected to wait, or a busy replica answers /healthz with 503.
+  PINQ_SEEK_POOL_SIZE: "32"
+  PINQ_SEEK_MAX_RUNS_PER_TENANT: "8"
+  PINQ_SEEK_MAX_CONNECTIONS: "1024"
+  PINQ_SEEK_MAX_MCP_SESSIONS: "64"
+  PINQ_SEEK_MAX_MCP_SESSIONS_PER_TENANT: "16"
+  # Shutdown: terminationGracePeriodSeconds (360) >= this + preStop 5 s, with margin.
+  PINQ_SEEK_SHUTDOWN_GRACE_S: "330"
+  PINQ_SEEK_PROBE_INTERVAL_S: "60"
+  # SSRF policy for caller-supplied source URLs: public https only by default.
+  PINQ_SEEK_EGRESS_ALLOW_HOSTS: "[]"
+  PINQ_SEEK_EGRESS_ALLOW_PRIVATE: "false"
+  # litellm otherwise fetches its cost map from GitHub at import (not a PINQ_SEEK_ setting).
+  LITELLM_LOCAL_MODEL_COST_MAP: "True"

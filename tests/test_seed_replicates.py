@@ -509,7 +509,7 @@ def test_pin_contrast_handles_a_checkpoint_with_a_different_grid_name_than_its_b
 
 # --------------------------------------------------------------------------- stability
 #
-# MEASURED (peer lane, 2026-09-18): at 1,000 resamples, 3 of 7 gated cells whose bound sat
+# MEASURED (2026-09-18): at 1,000 resamples, 3 of 7 gated cells whose bound sat
 # within 0.01 of zero flipped that bound's sign across bootstrap seeds, and one printed PASS
 # died at 10,000. The tests below pin the reseed-and-compare rule this bug produced: a bound
 # far from zero must never trigger a reseed (the common case stays cheap), and a bound near

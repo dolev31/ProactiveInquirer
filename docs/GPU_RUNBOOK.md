@@ -24,7 +24,7 @@ outstanding step.
 
 ```bash
 uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
-.venv/bin/lint-imports        # must print: Contracts: 4 kept, 0 broken
+.venv/bin/lint-imports        # must print: Contracts: 5 kept, 0 broken
 .venv/bin/pi suites audit     # must print: registry audit: clean
 .venv/bin/python -m pytest -q
 bash scripts/check_no_home_paths.sh    # "main gate green" per CONTRIBUTING.md

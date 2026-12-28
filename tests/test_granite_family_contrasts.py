@@ -1,5 +1,5 @@
 """scripts/granite_family/contrasts.py: the per-seed disambiguation and the bootstrap-stability
-recheck the coordinator added 2026-09-18 (any CI bound within 0.01 of zero at 10k resamples is
+recheck the authors added 2026-09-18 (any CI bound within 0.01 of zero at 10k resamples is
 re-read at 50k under three seeds; a sign that disagrees across those reruns must report
 "undecided", never a pass or fail).
 
@@ -213,7 +213,7 @@ def test_suite_matched_cost_deltas_reproduces_matched_costs_own_by_suite_mean(tm
 
 
 # --------------------------------------------------------------------------- symmetric pairing
-# The coordinator's 2026-09-18 defect: the published pairing reads the checkpoint at its own
+# The authors' 2026-09-18 defect: the published pairing reads the checkpoint at its own
 # terminal coverage and the baseline at min(k_ckpt, k_base) -- matched only while the checkpoint
 # does not outspend the baseline. `test_published_reads_the_outspending_checkpoint_at_its_full_k`
 # is written FIRST and pins the UNFIXED behaviour so the fix below is provably a change, not a
@@ -257,7 +257,7 @@ def test_published_reads_the_outspending_checkpoint_at_its_full_k(tmp_path) -> N
     """THE UNFIXED BEHAVIOUR, PINNED. Checkpoint at k=2 reads its terminal 1.0, baseline capped
     at min(2,1)=1 reads ITS terminal 0.4 (it only has one rung past zero). Published delta is
     1.0 - 0.4 = 0.6, and the checkpoint's own SHORTER rung (0.5, what it held after one
-    question) never enters the computation. That is the mismatch the coordinator reported.
+    question) never enters the computation. That is the mismatch the authors reported.
     """
     con, ck_keys, ba_keys = _build_outspend(tmp_path)
     vals = C.suite_matched_cost_deltas(
@@ -331,7 +331,7 @@ def _two_seed_one_task_specs():
 
 def test_the_deltas_list_is_task_clustered_not_seed_flattened(tmp_path) -> None:
     """THE BUG, PINNED (found 2026-09-19 while building the symmetric-pairing check, not
-    reported by the coordinator). One task at two seeds must contribute ONE entry to the
+    reported by the authors). One task at two seeds must contribute ONE entry to the
     bootstrap population, the mean of its two seeds, exactly as `_matched_cost`'s own
     `per_task.setdefault((suite, task), []).append(...)` does. A version that appends once per
     (task, seed) key instead would return two entries here, and the point mean happens to be
@@ -378,7 +378,7 @@ def test_symmetric_matches_published_when_nothing_outspends(tmp_path) -> None:
 
 
 # --------------------------------------------------------------------------- non_vacuity
-# The coordinator's third check (2026-09-18): a malformed-action rate that zeros an arm's
+# The authors' third check (2026-09-18): a malformed-action rate that zeros an arm's
 # coverage must be visible beside the table, not left for a reader to infer from a suspicious
 # zero (`search-zeros-must-be-interrogated`), and a run whose `runs.n_turns` claims turns that
 # `turns.parquet` does not hold (the exact shape of the compaction defect Lane L0.6 found: 21,001

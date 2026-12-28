@@ -1243,7 +1243,7 @@ def test_a_bound_on_zero_up_to_float_noise_does_not_decide():
 def test_disagreeing_criteria_are_named_not_resolved():
     """The legacy retail reading (VALIDATION ONLY) had every 50k BCa interval excluding 0 while
     the task sign test read 6-1, p = 0.125, Holm 0.25. The reader names the disagreement; which
-    criterion governs is the paper lane's rule, not a choice the reader makes silently."""
+    criterion governs is the paper's rule, not a choice the reader makes silently."""
     assert tr.criteria_note(True, 0.25) == "DISAGREE: interval decided, Holm sign test not < 0.05"
     assert tr.criteria_note(False, 0.01) == "DISAGREE: Holm sign test < 0.05, interval undecided"
     assert tr.criteria_note(True, 0.01) == "agree"
@@ -1909,7 +1909,7 @@ AID_TAIL = "(descriptive; amendment 4's shared-budget wording rule is superseded
 
 
 def test_the_wording_aid_is_descriptive_and_always_printed():
-    """CHANGED after 8cdf0a1 (the coordinator's label fix): amendment 4's wording rule was about the
+    """CHANGED after 8cdf0a1 (the authors' label fix): amendment 4's wording rule was about the
     comparator exhausting the SHARED budget on questions; amendment 7 removed the shared budget, so
     the aid is descriptive, says the rule is superseded, and prints at every share, not only > 0.5."""
     rows = [
@@ -2211,7 +2211,7 @@ def test_a_refused_tool_call_under_the_tool_cap_is_a_leak(tmp_path, capsys):
 
 
 def test_asks_at_their_cap_with_no_tool_call_read_under_separate_budgets(tmp_path, capsys):
-    """CHANGED after 9e2c761 (the coordinator's correction, CONTRIBUTING.md rule 4): the starvation
+    """CHANGED after 9e2c761 (the authors' correction, CONTRIBUTING.md rule 4): the starvation
     refusal is REMOVED. Under separate budgets the asks reaching their own cap is legitimate, with
     or without a tool call after it. 16 asks and no tool call READS, and is counted."""
     recs = healthy()

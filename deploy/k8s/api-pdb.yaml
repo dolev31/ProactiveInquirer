@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pinq-seek-api
+  labels:
+    app.kubernetes.io/name: pinq-seek-api
+    app.kubernetes.io/part-of: pinq-seek
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pinq-seek-api

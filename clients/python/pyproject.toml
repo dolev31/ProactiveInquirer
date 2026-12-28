@@ -1,0 +1,26 @@
+[project]
+name = "pinq-seek-client"
+version = "0.2.0"
+description = "Python client and agent-framework tools for Q&D Seek, an evidence-gathering service for agents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+# One runtime dependency. The framework adapters are extras, imported only when used. Each lower bound is
+# the first version that works with today's releases of its own dependencies; CI tests it.
+dependencies = ["httpx>=0.27"]
+
+[project.optional-dependencies]
+langchain = ["langchain-core>=0.3.36"]
+openai-agents = ["openai-agents>=0.18.1"]
+llamaindex = ["llama-index-core>=0.12"]
+cuga = ["cuga>=0.4.7; python_version >= '3.11'"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pinq_seek_client = ["py.typed"]
