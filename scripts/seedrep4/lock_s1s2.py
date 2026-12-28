@@ -1,4 +1,4 @@
-"""The lock line for the paper lane: s1 and s2 in the four-seed record against (a) the committed
+"""The lock line for the paper: s1 and s2 in the four-seed record against (a) the committed
 table1_by_seed.json record, cell for cell, and (b) the seed-1/seed-2 columns Table 1 prints
 (paper/iclr2027 2/figures/table1_recipe.tex), at the table's three decimals.
 

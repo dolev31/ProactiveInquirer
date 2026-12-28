@@ -36,10 +36,21 @@
 > model judge, and train it with **Q&D** from the consequences of its own questions. The trained 8B
 > questioner finds more of what a task requires than the same model prompted, beats a prompted model
 > 15× larger on two of three benchmarks, and more than doubles task success in a customer-service
-> agent it was never trained on.
+> agent it was never trained on. **New: [Q&D Seek](#-qd-seek-for-your-own-agent)**, the same idea as a
+> service for your own agent and your own documents.
 
-## 📰 News
+## 📰 What's new
 
+- **2026-12** · **Q&D Seek 0.2.0**, the first public version of Q&D as a service. Your agent sends what it
+  needs to find out. Seek asks the questions behind it, searches your documents, and returns a cited answer
+  and, when you ask for it, the rules that apply to this person although nobody asked.
+  - One command from a folder of documents to a running service: [quick start](docs/SEEK_QUICKSTART.md).
+  - Works over MCP (Claude Code, Claude Desktop and other clients), HTTP and Python, with adapters for
+    LangChain, the OpenAI Agents SDK, LlamaIndex and CUGA.
+  - To run it for others: a container image, Compose files, tenants with their own keys and limits, metrics, and
+    a Kubernetes base (tried on a one-node cluster in CI, with stand-in models).
+  - What was measured, the negative results included: [docs/SEEK_RESULTS.md](docs/SEEK_RESULTS.md).
+  - Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 - **2026-09** · The code, the need-graph metrics and the trained questioner
   ([🤗 ProactiveInquirer-Qwen3-8B](https://huggingface.co/dolev31/ProactiveInquirer-Qwen3-8B)) are
   public, with a [project page](https://dolev31.github.io/ProactiveInquirer/). The paper is on [arXiv](https://arxiv.org/abs/2609.37236).
@@ -61,10 +72,76 @@
   evidence. No reward model, no model judge.
 - **It transfers.** With no further training, the questioner makes a customer-service agent complete
   more tasks, and it asks less and finds more: fewer questions, more of which reach the records the task needs.
+- **You can use it today.** Q&D Seek puts the questions behind an agent you already have, over documents you
+  already have, with any OpenAI-compatible model provider and no GPU.
 
-## 📊 Results
+## 🔌 Q&D Seek, for your own agent
 
-On held-out test splits (MuSiQue at equal retrieval spend, τ²-bench under the benchmark's own per-dialogue caps):
+A user says: *"I want to turn my garage into an office. The house is next to the river."* The agent asks which
+form to file, and a search finds the form. The rule that floors near the river must be raised is in another
+document, under another name, and nobody asked about it. Seek returns the form **and** the floor rule, with the
+sentence that says so.
+
+You need Python 3.12 or 3.13, a folder of documents (`.txt`, `.md`, `.jsonl`, `.html`, `.pdf`), and the URL and
+key of a model provider with an OpenAI-compatible API:
+
+```bash
+git clone https://github.com/dolev31/ProactiveInquirer.git && cd ProactiveInquirer
+sh deploy/install.sh .venv-seek .          # once: the service in its own environment
+export LITELLM_API_KEY=...                 # your provider's key
+.venv-seek/bin/pinq-seek up ./my-docs --format dossier \
+    --base-url https://your-provider.example/v1 --model a-model-it-has --price unknown
+```
+
+`up` publishes the folder, checks the provider, serves on `127.0.0.1:8080`, and prints what to paste into your
+agent. `--price unknown` only says that you have not told Seek what the model costs. No key yet? Try it with
+[a stand-in for the provider](docs/SEEK_QUICKSTART.md#without-a-key-a-stand-in-for-the-provider).
+
+| Your agent | How it gets Seek |
+|---|---|
+| Claude Code, Claude Desktop, any MCP client | The MCP configuration that `up` prints ([guide](docs/SEEK_QUICKSTART.md#3-connect-your-agent-over-mcp)) |
+| LangChain, OpenAI Agents SDK, LlamaIndex | One function that returns the tool ([guide](docs/SEEK_CLIENT.md)) |
+| CUGA | `agent = proactive(CugaAgent(...))` ([guide](docs/SEEK_CUGA.md)) |
+| Your own Python | `pip install ./clients/python`, then the lines below |
+| Anything else | `POST /v1/seek` ([API](docs/SEEK.md#http-api)) |
+
+```python
+import os
+
+from pinq_seek_client import SeekClient
+
+with SeekClient(os.environ["SEEK_URL"], os.environ["SEEK_API_KEY"]) as seek:
+    result = seek.seek(
+        "Which form do I file to turn my garage into an office?",
+        context="The house is next to the river. It has one floor.",
+        want={"format": "dossier"},
+    )
+
+print(result.answer.text)
+for check in result.dossier.checks:  # what else applies, although nobody asked
+    print("-", check.instruction, f"({check.title})")
+```
+
+**What it does for an agent**, on cases that were sealed until the test ran:
+
+| Test | What was counted | Without Seek | **With Seek** |
+|---|---|---|---|
+| 50 invented cases, nine agents | Rules that only the person's situation implies, told | 2% (19% when told to work out what else applies) | **89%** |
+| 174 questions about real government pages, four agents | Conditions of the page that decide the case, told | 69% (the agent's own search) | **85%** |
+
+**Where it does not help.** An agent that already searches well mostly gains nothing on multi-hop questions with
+one asked-for answer, and some agents do worse with Seek there. On the government pages an agent that is told to
+search thoroughly tells about as much. No real team has used Seek yet, and the readers in these tests were
+models or programs. The numbers, their intervals and the limits are in
+[docs/SEEK_RESULTS.md](docs/SEEK_RESULTS.md). These are measurements of the service, not results of the paper.
+
+By default the questioner is a model of your provider, prompted. With a GPU you can serve the
+[trained questioner](#-use-the-trained-questioner) instead
+([how](docs/SEEK_QUICKSTART.md#5-the-trained-questioner-instead-selfhosted-a-gpu)).
+
+## 📊 Results of the paper
+
+As reported in the paper, arXiv v1 (MuSiQue at equal retrieval spend, τ²-bench under the benchmark's own per-dialogue caps):
 
 | Setting | Measure | Qwen3-8B, prompted | **Q&D questioner** |
 |---|---|---|---|
@@ -84,22 +161,28 @@ On held-out test splits (MuSiQue at equal retrieval spend, τ²-bench under the 
 <p align="center">
   <img src="docs/assets/results_tau2.png" width="92%" alt="Task success and follow-up turns on tau2-bench">
 </p>
+<p align="center"><sub>τ²-bench, the trained questioner minus each prompted baseline. Bars are ±1 standard error of
+the mean over tasks (25 retail, 17 airline), each task averaging both training seeds. <b>Note:</b> Figure 3 in the
+paper (arXiv v1, not yet updated) draws 95% bootstrap intervals over the same tasks instead; the points are the
+same. A standard-error bar that clears zero is not a test: which differences are decided is as the paper
+states.</sub></p>
 
-## 🚀 Quick start
+## 🚀 Quick start for the research code
 
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+To use the service, see [Q&D Seek](#-qd-seek-for-your-own-agent). This is the environment for the experiments,
+the metrics and the tests. It requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/dolev31/ProactiveInquirer.git && cd ProactiveInquirer
 uv venv --python 3.12
-uv pip install -e ".[dev,run,suites,analysis,tau2]"
-make gate     # ruff, format, the 4 import contracts, the suite audit, unit tests, path guard
+uv pip install -e ".[dev,run,suites,analysis,tau2,service]" -c deploy/requirements.service.lock
+make gate     # ruff, format, the 5 import contracts, the suite audit, unit tests, path guard
 make smoke    # end to end on a synthetic suite
 ```
 
 After the install, `make gate` and `make smoke` need no API keys. `make smoke` builds a synthetic suite
 whose need graphs have closed-form answers, runs three offline arms on it, compacts and scores the
-runs, and checks the gold firewall. `make gate` is what CI runs.
+runs, and checks the gold firewall. CI runs the checks of `make gate`, and builds and tries the container image.
 
 ## 🤗 Use the trained questioner
 
@@ -221,12 +304,31 @@ a registered, served checkpoint.
 | `src/pi_eval/` | Gold-only: need graphs, matchers, metrics and statistics |
 | `src/pi_run/` | The `pi` CLI: sweeps, response cache, manifests, scoring and reports |
 | `src/pinq_train/` | The training ladder |
+| `src/pinq_service/` | Q&D Seek: the service, its HTTP and MCP interfaces, and the `pinq-seek` command |
+| `clients/python/` | The Python client of the service, and the adapters for agent frameworks |
+| `deploy/` | The service's installer, container image, Compose files, Kubernetes base and locked requirements |
+| `examples/` | A CUGA agent with its replies reviewed by Seek |
 | `conf/` | Sweep grids, training and serving configs, the checkpoint registry |
 | `scripts/` | Tools beside the CLI, and the analysis behind each study ([index](scripts/README.md)) |
 | `docs/` | Data, suites, metrics, training, reproduction and design decisions |
-| `tests/` | More than 5,000 tests |
+| `tests/` | More than 10,000 tests |
 
 ## 📚 Documentation
+
+**Q&D Seek**
+
+| File | Read it for |
+|---|---|
+| [`docs/SEEK_QUICKSTART.md`](docs/SEEK_QUICKSTART.md) | From a folder and an API key to an agent that uses it, in ten minutes |
+| [`docs/SEEK_DOSSIER.md`](docs/SEEK_DOSSIER.md) | The answer, and what else applies to this person that nobody asked about |
+| [`docs/SEEK_CLIENT.md`](docs/SEEK_CLIENT.md) | The Python client and the framework adapters |
+| [`docs/SEEK_CUGA.md`](docs/SEEK_CUGA.md) | One line for a CUGA agent |
+| [`docs/SEEK_CONTROLS.md`](docs/SEEK_CONTROLS.md) | Every setting, its default and its cost |
+| [`docs/SEEK.md`](docs/SEEK.md) | The operator and API guide |
+| [`docs/SEEK_EVALUATION.md`](docs/SEEK_EVALUATION.md) | How to check and measure your own deployment |
+| [`docs/SEEK_RESULTS.md`](docs/SEEK_RESULTS.md) | What was measured, and what was not |
+
+**The research code**
 
 | File | Read it for |
 |---|---|

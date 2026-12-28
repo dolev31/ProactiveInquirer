@@ -44,7 +44,7 @@ notes: >-
 
   invocation 2 (`--arm par2_rag`) and invocation 3 (`--arm inquirer_trained`) close the
   trained-arm gap, added 2026-09-22 once the local vLLM backend was confirmed safe to use (the
-  two other concurrent lanes' own use of it does not collide, per the coordinator's real
+  two other concurrent lanes' own use of it does not collide, per the authors' real
   retried-completion check plus this lane's own independent repeat of that check: positive
   completion from `qwen3-8b-dpo-stacked-notdone-both` echoing `hosted_vllm/
   qwen3-8b-dpo-stacked-notdone-both`, negative control on a nonexistent model name correctly

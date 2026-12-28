@@ -210,7 +210,7 @@ DEFINED, UNDEFINED, NOT_RECORDED = "defined", "undefined", "not recorded"
 ENV_CALL_SEQ = "_env_call_seq"
 #: per ask, the record uids the harness recorded it retrieving (extract_records, from turns.jsonl)
 ASK_UIDS_FIELD = "_ask_retrieved_uids"
-#: RULES amendment 7's secondaries, signed off with conditions by the paper lane. Never called
+#: RULES amendment 7's secondaries, signed off with conditions by the paper. Never called
 #: "precision". A gold object is a pre-dialogue record a gold action names (gold_objects.py).
 A7_HIT = "gold-object hit rate per ask"
 A7_RECALL = "gold-object recall"
@@ -962,7 +962,7 @@ def _check_gate_charge(ok_runs: Sequence[Mapping]) -> dict[int, float]:
             f"{r.get(N_REFUSED_BUDGET_FIELD)} tool call(s) refused with {N_GATE_CHARGED_FIELD}="
             f"{r[N_GATE_CHARGED_FIELD]} < {TOOL_CALL_CAP_FIELD}={r[TOOL_CALL_CAP_FIELD]})"
         )
-    # NO STARVATION REFUSAL (the coordinator's correction after 9e2c761). Under separate budgets
+    # NO STARVATION REFUSAL (the authors' correction after 9e2c761). Under separate budgets
     # the asks reaching their OWN cap is legitimate, with or without a tool call after it; it is
     # reported as a descriptive stopping measure. The leak check above is the refusal.
     no_seq = [r for r in ok_runs if not isinstance(r.get(ENV_CALL_SEQ), list)]

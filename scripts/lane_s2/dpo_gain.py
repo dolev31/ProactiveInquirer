@@ -5,7 +5,7 @@ coverage, never a rollout. Each checkpoint's per-pair records come from the leng
 runner (the one behind the published paired files), which reproduces the published 32B imitation
 ladder to within ONE PAIR on identical weights: rung1-32b-headline-s1/checkpoint-1600 reads 469/970
 here against 470/970 in artifacts/rung32b_tierA_20260920/RESULT.md. So no difference of a pair or two
-is signal, and by the rules fixed with the paper lane (2026-09-23 00:08 IDT), no gain under ~0.03
+is signal, and by the rules fixed with the paper (2026-09-23 00:08 IDT), no gain under ~0.03
 (about two binomial SE at n = 970) is described as a difference.
 
 THE CONTRAST IS A GAIN, NOT A LEVEL. Each preference-trained arm is scored against ITS OWN

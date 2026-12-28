@@ -3,7 +3,7 @@ per training seed. No matching rule. Store: artifacts/seed_identity_20260923/tea
 must reproduce the printed cells first: +0.02521 / -0.12393 / -0.04500, to 5e-5.
 
 Seeds 1 and 2 are also read alone (added 2026-09-23 for the per-seed appendix table; the s0 and
-s1s2 cells are unchanged by the addition, which the paper lane can check by re-running).
+s1s2 cells are unchanged by the addition, which the paper can check by re-running).
 
 task_success is deliberately NOT read here: this per-task mean gave 0.0125 for seed 0 on MuSiQue
 against the printed +0.0081 (scripts/measure_20260919/items_1_2_3.py), so it fails the lock and an

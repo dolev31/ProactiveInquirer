@@ -489,7 +489,7 @@ def with_stability(
 ) -> dict[str, Any]:
     """Run `compute(n_boot, seed) -> (point, lo, hi)` at 10k. If either bound sits within
     `NEAR_ZERO` of 0, rerun at 50k on three seeds and report whether that bound's SIGN is
-    stable across them -- the coordinator rule stated in the brief, applied uniformly to every
+    stable across them -- the authors' rule stated in the brief, applied uniformly to every
     interval this lane computes regardless of which estimator produced it."""
     point, lo, hi = compute(DEFAULT_N_BOOT, seed)
     out: dict[str, Any] = {

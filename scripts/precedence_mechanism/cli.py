@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> None:
     # Only cells actually missing a SCORE are dispatched, so a cache already holding earlier
     # successes costs nothing again. A cell with a recorded error IS retried (not permanently
     # skipped): MEASURED, the 2026-09-18 run's 72 errors were concentrated in its first ~330
-    # calls and zero after, consistent with the VPN outage the coordinator named, not with a
+    # calls and zero after, consistent with the VPN outage the authors named, not with a
     # persistent per-cell failure -- so a stale timeout note must not block a clean rerun once
     # connectivity is back. A cell that fails again just gets its error note overwritten.
     import concurrent.futures as cf

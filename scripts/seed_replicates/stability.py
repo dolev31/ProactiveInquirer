@@ -1,6 +1,6 @@
 """Bootstrap sign-stability check for a CI bound near zero.
 
-MEASURED (peer lane, 2026-09-18): at 1,000 resamples, 3 of 7 gated cells whose bound sat
+MEASURED (2026-09-18): at 1,000 resamples, 3 of 7 gated cells whose bound sat
 within 0.01 of zero flipped that bound's SIGN across bootstrap seeds, and one printed PASS
 died at 10,000 resamples. A bound that close to zero is not resolved by one more digit of
 resample count at a fixed seed -- it is resolved (or shown unresolved) by reseeding.

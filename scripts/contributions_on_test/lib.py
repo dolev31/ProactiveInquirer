@@ -365,7 +365,7 @@ def stability_verdict(
     every seed in `bounds_by_seed` (seed -> (ci_lo, ci_hi)); otherwise `'undecided'`.
 
     A verdict whose sign is not stable is reported as undecided, never rounded to a pass or a
-    fail -- that is the whole point of the check the coordinator rule adds.
+    fail -- that is the whole point of the check the authors' rule adds.
     """
     idx = {"lo": 0, "hi": 1}
     for b in flagged:

@@ -256,7 +256,7 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument(
         "--symmetry-out",
-        help="if set, also run the coordinator's 2026-09-18 symmetric-pairing check "
+        help="if set, also run the authors' 2026-09-18 symmetric-pairing check "
         "(both arms read at min(k_ckpt, k_base) off their own ladders) and write it here, "
         "instead of the asymmetric --out table",
     )
@@ -310,7 +310,7 @@ def suite_matched_cost_deltas(
     """Re-derive exactly the per-task matched-cost deltas `_matched_cost` bootstraps for one
     suite, so the stability recheck resamples the SAME population its primary CI did.
 
-    FIXED 2026-09-19 (found while answering the coordinator's symmetric-pairing question, not
+    FIXED 2026-09-19 (found while answering the authors' symmetric-pairing question, not
     reported by them): the first version of this function appended one entry per
     `(suite, task, seed)` KEY straight into the returned list. `ck_keys`/`ba_keys` are keyed by
     that 3-tuple (`_by_key`), so a 2-seed grid produced 400 entries for a 200-task suite instead
@@ -370,7 +370,7 @@ def suite_matched_cost_deltas(
 def symmetric_matched_cost_deltas(
     con, *, ck_keys, ba_keys, scorer_hash: str, suite: str
 ) -> tuple[list[float], int, int]:
-    """The coordinator's 2026-09-18 symmetry fix, applied to one suite.
+    """The authors' 2026-09-18 symmetry fix, applied to one suite.
 
     THE DEFECT. `_matched_cost` (and `suite_matched_cost_deltas` above, which reproduces it
     verbatim) reads the checkpoint at its OWN terminal `evidence_coverage` -- i.e. at its own
@@ -387,7 +387,7 @@ def symmetric_matched_cost_deltas(
     comparison per suite without a second query. `deltas` is task-clustered (seeds averaged
     within a task, same fix and same reason as `suite_matched_cost_deltas` above); `n_pairs`
     and `n_unsafe` are counted at the finer (task, seed) x run granularity on purpose, because
-    the coordinator's question is about individual comparator instances, not about how many
+    the authors' question is about individual comparator instances, not about how many
     tasks the bootstrap sees.
     """
     n_asks = {

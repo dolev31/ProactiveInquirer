@@ -379,10 +379,10 @@
       "recorded_at": "2026-09-17, BEFORE the measurement was taken",
       "test": "granite's own by_nll between the ONLY two checkpoints that still exist per seed: checkpoint-1600 against checkpoint-1788 (=`final`, the registered weights).",
       "why_it_is_being_run": "BECAUSE IT CAN FALSIFY THE SUBSTITUTION. If checkpoint-1600 has LOWER dev NLL than 1788, then the declared criterion, applied to the only granite-internal evidence that still exists, prefers a checkpoint that is NOT the one registered, and we would be deploying `final` against our own rule. It does not complete the selection -- the 200..1400 rungs are permanently gone -- so its whole value is that it could contradict us.",
-      "PRE_COMMITMENT": "The result is recorded here and reported to the coordinator EITHER WAY, including if it goes against the registration. This entry was written before the job was submitted so that the commitment cannot be read as retrospective.",
+      "PRE_COMMITMENT": "The result is recorded here and reported to the authors EITHER WAY, including if it goes against the registration. This entry was written before the job was submitted so that the commitment cannot be read as retrospective.",
       "what_each_outcome_means": {
         "nll(1788) < nll(1600)": "granite's own two surviving points agree with the registration; the cross-family extrapolation gains a within-family corroboration at ONE comparison, not a selection.",
-        "nll(1600) < nll(1788)": "the declared criterion prefers the UNREGISTERED checkpoint on the only granite-internal evidence available. This must be stated plainly and the registration revisited with the coordinator; it does not get softened into 'the margin is small'.",
+        "nll(1600) < nll(1788)": "the declared criterion prefers the UNREGISTERED checkpoint on the only granite-internal evidence available. This must be stated plainly and the registration revisited with the authors; it does not get softened into 'the margin is small'.",
         "effectively tied": "reported with the unrounded values and the number of shared digits, never as 0.000000%, which is the error already retracted in this record."
       },
       "also_recovered_in_the_same_job": "P(STOP|done) for granite WITH --reference-ask supplied, which the original granite eval omitted -- so granite's own stop cell becomes defined and the degeneracy question is answered on the family being registered instead of by analogy to qwen.",

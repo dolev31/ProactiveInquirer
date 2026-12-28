@@ -35,7 +35,7 @@ tokens, and the first 60 characters of what it said.
 THE TRANSPORT IS INJECTABLE, and this matters for both testing and reuse. `probe_route` takes a
 `post` callable (`(url, payload, timeout) -> (status, json_body, raw_text)`); no test in
 `tests/test_thinking_probe.py` makes a real HTTP call, and this script itself does not run
-against a live server as part of `pytest`. The coordinator's own use case is why `--proxy-url`
+against a live server as part of `pytest`. The authors' own use case is why `--proxy-url`
 and `--config` are both REQUIRED arguments rather than defaults baked in here: a rerun may go
 from this Mac, through a local litellm proxy, to a cluster vLLM on a tunnelled port -- not only
 through the in-job cluster config -- so neither the proxy address nor the config path may be

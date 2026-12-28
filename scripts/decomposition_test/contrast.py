@@ -44,7 +44,7 @@ from pinq_train.gate import (
 
 
 class Vacuous(RuntimeError):
-    """The coordinator's non-vacuity check failed (2026-09-18 correction): a population that
+    """The authors' non-vacuity check failed (2026-09-18 correction): a population that
     looks selectable and pairable but carries no real signal, most likely because the shared
     store's compaction defect (turns/evidence/calls rows dropped for 21,001 runs while the run
     directories on disk still hold them) reached this population's SCORING even though its
@@ -170,7 +170,7 @@ def assert_non_vacuous(
     *,
     scorer_hash: str,
 ) -> dict[str, Any]:
-    """The coordinator's rule, added 2026-09-18: before trusting a contrast over this
+    """The authors' rule, added 2026-09-18: before trusting a contrast over this
     population, confirm (a) every run whose `turns.jsonl` is non-empty ON DISK also has
     `n_turns > 0` in the parquet just built from it, and (b) among runs that asked at least
     one question, `evidence_coverage` is not identically zero. Both are cheap, and both are
@@ -303,7 +303,7 @@ def stability_recheck(
     """For every suite whose 10k-resample CI bound sits within ``tol`` of zero, re-derive the
     interval at ``big_n`` resamples across ``reseeds`` and report whether the near-zero bound's
     SIGN is stable. Suites whose bounds are not near zero are reported ``checked: False`` and
-    are not re-derived (the coordinator's rule only re-reads a bound close enough to matter).
+    are not re-derived (the authors' rule only re-reads a bound close enough to matter).
     """
     out: dict[str, dict[str, Any]] = {}
     for suite, cell in by_suite.items():

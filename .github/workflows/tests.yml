@@ -1,19 +1,113 @@
 name: tests
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Lint, contracts and the research code. The extras are those the unit tests import: the runtime
+  # client, the corpus builders, the analysis stack and the tau2 simulator. No GPU stack (train) and
+  # no provider keys. The versions are the ones the tests are written for (CONTRIBUTING.md).
   gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv venv --python 3.12
-      # The extras the unit tests import: the runtime client, the corpus builders, the analysis
-      # stack and the tau2 simulator. No GPU stack (train) and no provider keys.
-      - run: uv pip install -e ".[dev,run,suites,analysis,tau2]"
+      - run: uv pip install -e ".[dev,run,suites,analysis,tau2,service]" -c deploy/requirements.service.lock
       - run: .venv/bin/ruff check .
       - run: .venv/bin/ruff format --check .
       - run: .venv/bin/lint-imports
       - run: .venv/bin/pi suites audit
-      - run: .venv/bin/python -m pytest -q -m "not integration and not slow"
+      - run: >
+          .venv/bin/python -m pytest -q -m "not integration and not slow"
+          --ignore tests/seek --ignore tests/seek_client
       - run: bash scripts/check_no_home_paths.sh
+
+  # Q&D Seek and its Python client, against fake models: no provider keys.
+  service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.12
+      - run: uv pip install -e ".[dev,run,suites,analysis,tau2,service]" -c deploy/requirements.service.lock
+      - run: .venv/bin/python -m pytest -q -m "not integration and not slow" tests/seek tests/seek_client
+
+  # The client where an agent has it: no service installed, and the newest and the oldest versions of the
+  # frameworks that its adapters are for. (`src` is on the path for the service's version number only.)
+  client:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        resolution: [highest, lowest-direct]
+    env:
+      PYTHONPATH: .:src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.12
+      - run: >
+          uv pip install --resolution ${{ matrix.resolution }}
+          './clients/python[langchain,openai-agents,llamaindex]' 'pytest>=8' 'hypothesis>=6.100'
+      - run: .venv/bin/python -m pytest -q tests/seek_client --ignore tests/seek_client/service
+
+  # What a user runs first: the service in an environment of its own, from the hashed locks.
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sh deploy/install.sh .venv-seek .
+      - run: .venv-seek/bin/pinq-seek --help
+      - run: .venv-seek/bin/python -m pip install ./clients/python
+      # the quick start, with the stand-in for a model provider
+      - name: pinq-seek up, and one question through the Python client
+        env:
+          LITELLM_API_KEY: any-text
+          SEEK_URL: http://127.0.0.1:8080
+        run: |
+          mkdir my-docs
+          echo "Parental leave is 20 weeks. Tell the HR desk ten weeks before it starts." > my-docs/leave.md
+          .venv-seek/bin/python scripts/seek/fake_gateway.py --port 8000 &
+          .venv-seek/bin/pinq-seek up ./my-docs --base-url http://127.0.0.1:8000/v1 > up.log 2>&1 &
+          timeout 60 sh -c 'until curl -sf "$SEEK_URL/readyz"; do sleep 1; done' || { cat up.log; exit 1; }
+          export SEEK_API_KEY="$(cat var/seek/local.key)"
+          .venv-seek/bin/python - <<'PY'
+          import os
+          from pinq_seek_client import SeekClient
+
+          with SeekClient(os.environ["SEEK_URL"], os.environ["SEEK_API_KEY"]) as seek:
+              answer = seek.seek("How long before parental leave do I tell the HR desk?").answer
+          print(answer.text)
+          assert "ten weeks" in answer.text and answer.citations
+          PY
+
+  # The container image, built and run with a stand-in for the models: no provider keys.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: docker build -f deploy/Dockerfile -t pinq-seek:ci .
+      # the smoke test is an MCP client, outside the container
+      - run: uv venv --python 3.12 && uv pip install mcp -c deploy/requirements.service.lock
+      - run: bash scripts/seek/docker_smoke.sh --fake-gateway pinq-seek:ci
+        env:
+          SMOKE_MCP_PYTHON: .venv/bin/python
+
+  # The Kubernetes base on a one-node cluster, with a stand-in for the models: no GPU, no keys.
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/Dockerfile -t pinq-seek:ci .
+      - run: python3 scripts/seek/k8s_smoke.py pinq-seek:ci

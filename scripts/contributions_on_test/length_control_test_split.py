@@ -364,7 +364,7 @@ def main() -> int:
         print(
             "  (moot for this lane's reported numbers: the teacher contrast is already not"
             " reportable, see section 5's scorer_hash finding -- but printed per the"
-            " coordinator's rule regardless of the population's own usability)"
+            " authors' rule regardless of the population's own usability)"
         )
     else:
         print(

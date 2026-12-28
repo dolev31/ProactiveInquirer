@@ -3,7 +3,7 @@
 
 The original attempt (see this directory's RESULT.md, "The teacher, under the same token
 charge, on test") found the teacher-pin test rows scored only under a same-day compaction pass
-that had not been cleared. The coordinator's follow-up says not to wait on that hash: the
+that had not been cleared. The authors' follow-up says not to wait on that hash: the
 convention of record is ONE ISOLATED SCORING PASS PER CAMPAIGN with every arm it compares in
 it (exactly what `artifacts/frames` and `artifacts/testsplit_qa` already do), so this script
 builds a THIRD such isolated store -- teacher (N6) + trained + prompted, all three suites, one
@@ -17,7 +17,7 @@ data/gold --corpora-root data/corpora --allow-no-judge` -- the same two commands
 `artifacts/testsplit_qa/TESTSPLIT_QA.md` both used, against a symlink farm built OUTSIDE the
 repo so `scores/parquet/` is never touched.
 
-Takes a whole-repository store lock (mkdir-based, matching the coordinator's exact protocol)
+Takes a whole-repository store lock (mkdir-based, matching the authors' exact protocol)
 before writing into the shared scratch directory, and releases it in a `finally` after the
 pass completes or fails.
 

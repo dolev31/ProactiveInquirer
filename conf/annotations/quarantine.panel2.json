@@ -64,7 +64,7 @@
   "    its agreement with the label is confounded with the corpus by construction. A reviewer",
   "    will name that confound; the paper names it first and reports both panels.",
   "",
-  "The decision (user, 2026-09-14) is to REPLACE it rather than add a fourth rater: a fourth",
+  "The decision (2026-09-14) is to REPLACE it rather than add a fourth rater: a fourth",
   "leaves the confounded votes inside the majority, adds 2-2 ties, and costs the same. Its",
   "replacement is `gpt-5.6-sol-mirrored`, whose records are the order-consistent merge of",
   "gpt-5.6-sol rated in both side orders (campaign panel2/, see that directory's README).",

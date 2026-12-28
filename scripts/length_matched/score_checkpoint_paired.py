@@ -5,7 +5,7 @@ WHY THIS EXISTS ALONGSIDE `score_checkpoint.py`. That script calls `pinq_train.e
 pair_accuracy`, which returns only aggregates (`acc`, `acc_by_kind`, `acc_by_len_sign`,
 `len_sign_gap`, `mean_margin`, `n`) -- see its `return` statement. Two checkpoints' aggregate
 accuracies on the SAME 970-pair rung are two independent-looking numbers; the paper's own
-Newcombe interval already treats them that way, and the coordinator flagged this as the wrong
+Newcombe interval already treats them that way, and the authors flagged this as the wrong
 test for a design where both checkpoints are scored on the IDENTICAL pairs (a paired/correlated
 structure, not two independent samples). A paired test (McNemar on discordant pairs, or a paired
 bootstrap over the per-pair difference) needs to know, PER PAIR, whether each checkpoint got it

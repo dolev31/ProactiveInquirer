@@ -11,7 +11,7 @@ CHECK EVERY CI-BEARING CRITERION, NOT JUST ONE. An earlier version of this modul
 side by side -- `distinct3`, `malformed`, `length`, `stop` -- that carries a bootstrap interval
 at all). MEASURED on this lane's own s0/musique dev verdict: `evidence_coverage`'s `ci_lo` came
 back `-0.00063`, inside the 0.01 tolerance, and would have been silently skipped by that
-default -- the exact near-miss the coordinator's rule exists to catch, on the criterion this
+default -- the exact near-miss the authors' rule exists to catch, on the criterion this
 lane's headline claim is actually about. `gate_with_stability` now checks every criterion named
 in `criteria` (default: every CI-bearing one `run_gate` can emit) in ONE reseed pass: `run_gate`
 computes all criteria together, so reseeding once per extra seed re-checks all of them, not one

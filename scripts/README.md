@@ -99,6 +99,7 @@ once those outputs are regenerated with the `pi` pipeline.
 | `seed_replicates/` | 4 | The seed-replicate contrast: matched-cost AND cap-8 coverage deltas, pins side by side. |
 | `seedrep4/` | 4 | The four-seed table: the selected recipe's final stage at seeds 1, 2, 0 (fresh) and 3. |
 | `seedrep_gate/` | 7 | The seed-replicate contrast for the rung-2 DPO stage of `qwen3-8b-dpo-stacked-notdone-both`. |
+| `seek/` | 14 | Checks of a running Q&D Seek service: the acceptance test (`acceptance.py`), the container smoke test (`docker_smoke.sh`), load (`load.py`) and the evaluation gate (`gate.py`, `compare.py`). See `docs/SEEK_EVALUATION.md`. |
 | `slot_bias_scope/` | 2 | Run the A6 top-tier slot-bias statistic (`pi_run.cmd_annotate._slot_bias`, task_type "A6") on the real, immutable A6 annotation records under ... |
 | `stopping_answer_test/` | 2 | Lane L1.5: does the trained policy stop right, and does the coverage gain reach the answer. |
 | `strategyqa_gold_audit/` | 1 | Per-task depth->=2 coverage: each label variant against the prompted base, StrategyQA test. |

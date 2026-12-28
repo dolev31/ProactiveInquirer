@@ -57,9 +57,19 @@ regret), FutureConversationCoverage (scores a miss on exactly the success case).
 
 ## Before you open a pull request
 
+Install with the versions that the tests are written for. Several tests of the service compare its tool
+listings byte for byte, and another `pydantic` or `fastapi` writes other bytes:
+
+```bash
+uv venv --python 3.12
+uv pip install -e ".[dev,run,suites,analysis,tau2,service]" -c deploy/requirements.service.lock
+```
+
+Then run what CI runs:
+
 ```bash
 uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
-.venv/bin/lint-imports        # must print: Contracts: 4 kept, 0 broken
+.venv/bin/lint-imports        # must print: Contracts: 5 kept, 0 broken
 .venv/bin/pi suites audit     # must print: registry audit: clean
 .venv/bin/python -m pytest -q -m "not integration and not slow"
 bash scripts/check_no_home_paths.sh
