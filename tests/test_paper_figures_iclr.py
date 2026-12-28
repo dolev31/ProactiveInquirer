@@ -664,7 +664,7 @@ def test_example_refuses_a_chain_label_that_is_not_the_gold_answer(gen, tmp_path
 
 
 def test_tex_escape_emits_tex_quotes_not_curly_ones(gen):
-    """Request 1a (main-text owner): the paper's T1 font drops U+201C, U+201D and U+2019 without
+    """Request 1a (authors): the paper's T1 font drops U+201C, U+201D and U+2019 without
     an error, so a recorded answer's curly quotes vanished from the printed figure. The escape
     must emit TeX's own quote ligatures, and an en dash as TeX's."""
     got = gen._tex_escape("when “Meet Me in the birthplace of Gracie’s director”, ‘x’")
@@ -1240,7 +1240,7 @@ def test_table_regimes_refuses_q1_that_disagrees_with_table1(gen, tmp_path, monk
 # ------------------------------------------------- the tool-use figure (fig13)
 
 
-# Figure 4 as redesigned on the user's round-2 comments (INBOX_FOR_PAPER_LANE section 14, item 2): two
+# Figure 4 as redesigned on round 2 comments (the layout notes, section 14, item 2): two
 # panels (task success in percentage points; the customer's follow-up turns per dialogue, in turns),
 # and per row two comparators, the same model, prompted (final/transfer_rerun.json) and GPT-OSS-120B,
 # prompted (final_120b/transfer_rerun_120b.json). Pooled mean_delta per row, read by hand from each
@@ -1318,6 +1318,80 @@ def test_fig13_draws_both_comparators_from_their_own_records(gen, tmp_path):
         direction = prov["values"]["records"][who]["direction"]
         assert "trained minus comparator" in direction["declared"], who
         assert direction["declared_by"] == "rules.primary", who
+
+
+def _drawn_bars(fig) -> list[list[tuple[float, float, float]]]:
+    """Per panel, every horizontal error bar as drawn: (left end, right end, y), sorted."""
+    return [
+        sorted(
+            (float(min(s[0][0], s[1][0])), float(max(s[0][0], s[1][0])), float(s[0][1]))
+            for coll in ax.collections
+            for s in coll.get_segments()
+        )
+        for ax in fig.axes
+    ]
+
+
+def test_fig13_se_draws_one_standard_error_over_tasks_and_leaves_the_paper_figure_alone(
+    gen, tmp_path, monkeypatch
+):
+    """The public copy (README, project page) is a second asset, fig13_tau2_se, whose
+    bars are +-1 standard error of the mean over tasks: the sample standard deviation of the record's
+    own pooled task_deltas (training seeds pooled within the task) over sqrt(n_tasks), computed here
+    from the record and compared with the bars as drawn. The points, the rows and the page box are the
+    paper figure's, and the paper's fig13_tau2 still draws its BCa intervals, untouched."""
+    from statistics import stdev
+
+    _need(gen.TAU2_READER, gen.TAU2_READER_120B)
+    se_fig, se_prov = _captured(gen, monkeypatch, gen.fig13_tau2_se, tmp_path / "se")
+    paper_fig, paper_prov = _captured(gen, monkeypatch, gen.fig13_tau2, tmp_path / "paper")
+    assert {p.name for p in (tmp_path / "se").iterdir()} == {
+        "fig13_tau2_se.pdf",
+        "fig13_tau2_se.png",
+        "fig13_tau2_se.provenance.json",
+    }
+    assert _media_box(tmp_path / "se" / "fig13_tau2_se.pdf") == _media_box(
+        tmp_path / "paper" / "fig13_tau2.pdf"
+    )
+    want: dict[str, list[tuple[float, float]]] = {"success": [], "follow_ups": []}
+    for who, path in _tau2_records(gen).items():
+        pooled = {
+            f"{p['suite']}::{p['variant']}": p for p in json.loads(path.read_text())["pooled"]
+        }
+        for key, _label in gen.TAU2_ROWS:
+            f = pooled[key]["secondary"]["follow-up user turns"]
+            for name, block in (
+                ("success", pooled[key]["guard"]["task_level"]),
+                ("follow_ups", f.get("task_level", f)),
+            ):
+                d = list(block["task_deltas"].values())
+                assert len(d) == block["n_tasks"] in (25, 17), (who, key, name)
+                se = stdev(d) / len(d) ** 0.5
+                m = block["mean_delta"]
+                want[name].append((m - se, m + se))
+                row = se_prov["values"]["rows"][key][who][name]
+                assert abs(row["se"] - se) < 1e-12, (who, key, name)
+                assert row["point"] == paper_prov["values"]["rows"][key][who][name]["point"]
+    for panel, name in zip(_drawn_bars(se_fig), ("success", "follow_ups")):
+        drawn = sorted((round(lo, 9), round(hi, 9)) for lo, hi, _y in panel)
+        assert drawn == sorted((round(lo, 9), round(hi, 9)) for lo, hi in want[name]), name
+    # the paper figure: the same points, its bars still the records' printed BCa intervals
+    for panel, name in zip(_drawn_bars(paper_fig), ("success", "follow_ups")):
+        rows = paper_prov["values"]["rows"]
+        bca = sorted(
+            (round(rows[k][w][name]["ci_lo"], 9), round(rows[k][w][name]["ci_hi"], 9))
+            for k in rows
+            for w in rows[k]
+            if w != "label"
+        )
+        assert sorted((round(lo, 9), round(hi, 9)) for lo, hi, _y in panel) == bca, name
+    assert paper_prov["values"]["bars"] == "bca95"
+    assert se_prov["values"]["bars"] == "se"
+    # each record names the command that rebuilds it
+    assert paper_prov["tool"] == f"{gen.TOOL} --only fig13"
+    assert se_prov["tool"] == f"{gen.TOOL} --only fig13se"
+    assert gen.ASSETS["fig13se"] is gen.fig13_tau2_se
+    assert [b[2] for b in _drawn_bars(se_fig)[0]] == [b[2] for b in _drawn_bars(paper_fig)[0]]
 
 
 def _swap(d, a, b):
@@ -1406,7 +1480,7 @@ def _headline_expected_undecided(gen) -> int:
 
 
 def test_table_app_headline_diffs_prints_both_blocks_and_marks_every_undecided_cell(gen, tmp_path):
-    """REQUIREMENT MOVED (INBOX_FOR_PAPER_LANE section 15, the user's request of 2026-09-25): the
+    """REQUIREMENT MOVED (the layout notes, section 15): the
     differences, their intervals and the degree marks left Table 2 for the appendix copy
     (tab:app-headline-diffs). This test asked the same of table_headline until then."""
     _need(gen.SEED_IDENTITY, gen.REGIMES, gen.ANSWER_F1)
@@ -1439,12 +1513,12 @@ def test_table_app_headline_diffs_prints_both_blocks_and_marks_every_undecided_c
 
 
 def test_table_headline_own_stop_block_reads_as_sec4_defines_it(gen, tmp_path):
-    """The main-text owner, 2026-09-24 night: sec 4 now defines the own stop as "lets each policy decide
+    """2026-09-24: sec 4 now defines the own stop as "lets each policy decide
     for itself when to stop, with at most eight calls", and the main text no longer says "ceiling".
 
-    REQUIREMENT CHANGED 2026-09-25 (INBOX_FOR_PAPER_LANE section 15): the two block headers asserted
+    REQUIREMENT CHANGED 2026-09-25 (the layout notes, section 15): the two block headers asserted
     here moved with the differences to the appendix copy (table_app_headline_diffs), unchanged; Table 2
-    opens two blocks (the compact layout the main-text owner chose), and its own-stop block label is
+    opens two blocks (the compact layout the authors chose), and its own-stop block label is
     "Own stop (at most eight calls)"."""
     _need(gen.SEED_IDENTITY, gen.REGIMES, gen.ANSWER_F1)
     gen.table_app_headline_diffs(tmp_path)
@@ -1463,7 +1537,7 @@ def test_table_headline_own_stop_block_reads_as_sec4_defines_it(gen, tmp_path):
     assert "ceiling" not in main.lower()
 
 
-# Table 2 at bc1035f (HEAD when the redesign was asked for, INBOX_FOR_PAPER_LANE section 15) carried two
+# Table 2 at bc1035f (HEAD when the redesign was asked for, the layout notes, section 15) carried two
 # small sub-rows. The appendix copy of its differences prints every other line of it, and not these.
 HEADLINE_SUBROWS_DROPPED = (
     r"{\scriptsize levels: trained / same} & {\scriptsize 89.5 / 78.3} & {\scriptsize 85.5 / 78.4} "
@@ -1476,7 +1550,7 @@ HEADLINE_DIFFS_FROM = "bc1035f"
 
 def test_table_app_headline_diffs_is_bc1035f_table_2_without_its_two_sub_rows(gen, tmp_path):
     """REPLACES test_table_headline_keeps_two_sub_rows_and_every_other_row_of_e8aac18, whose
-    requirement the user changed (INBOX_FOR_PAPER_LANE section 15): Table 2 prints levels now, and the
+    requirement the user changed (the layout notes, section 15): Table 2 prints levels now, and the
     difference-and-interval table it was moves to the appendix WITHOUT its two sub-rows, since the
     levels live in the main table. Every printed line of the appendix copy is byte-identical to Table
     2 as committed at bc1035f (git show), those two sub-rows removed; so every printed number, interval,
@@ -1503,8 +1577,8 @@ def test_table_app_headline_diffs_is_bc1035f_table_2_without_its_two_sub_rows(ge
 
 # ------------------------------------------------- Table 2 redesigned: levels side by side (sec 15)
 
-# Table 2's layout, written out here independently of the generator: the compact layout the main-text
-# owner chose on 2026-09-25 from the two offered (INBOX_FOR_PAPER_LANE section 15). Two blocks, each
+# Table 2's layout, written out here independently of the generator: the compact layout the paper's
+# authors chose on 2026-09-25 from the two offered (the layout notes, section 15). Two blocks, each
 # opened by an italic label spanning the table, then its rows as (printed label, row id). A row that
 # names GPT-OSS-120B compares against it: its Baseline cell is the 120B model's level. A row id is a
 # provenance cell key without its suite, or, for the question counts, "<regime>::<comparator>::asks".
@@ -1539,7 +1613,7 @@ HEADLINE_LEVEL_HEADER = (
     r" & Baseline & Q\&D & Baseline & Q\&D & Baseline & Q\&D \\",
 )
 # The bold placements, derived by hand from table_headline.provenance.json at bc1035f (the caller's
-# derivation, INBOX_FOR_PAPER_LANE section 15): per row id, per suite (MuSiQue, StrategyQA,
+# derivation, the layout notes, section 15): per row id, per suite (MuSiQue, StrategyQA,
 # 2WikiMultiHopQA), the bold cell, "qd" (Q&D), "base" (Baseline) or None. Bold marks the better level
 # only where the cell is decided; lower is better on the out-of-order row; question counts never.
 HEADLINE_BOLD = {
@@ -1608,7 +1682,7 @@ def _expected_level(gen, prov: dict, row: str, suite: str) -> tuple[str, str]:
 
 
 def test_table_headline_prints_levels_side_by_side_in_two_blocks(gen, tmp_path):
-    """INBOX_FOR_PAPER_LANE section 15, in the compact layout the main-text owner chose (2026-09-25):
+    """the layout notes, section 15, in the compact layout the authors chose (2026-09-25):
     six numeric columns (Baseline and Q&D under each suite), two header rows with a rule under each
     suite, two blocks each opened by a spanning italic label, the row labels in order, and the rows set
     at \\arraystretch 0.9 inside a group that ends with the table.
@@ -1755,7 +1829,7 @@ def test_table_headline_bolds_the_better_level_only_where_decided(gen, tmp_path)
 
 def test_table_headline_prints_no_markers_and_no_intervals(gen, tmp_path):
     """The main table prints levels only: no degree marks, no daggers, no intervals, no signed
-    differences and no small sub-rows (INBOX_FOR_PAPER_LANE section 15). Those live in
+    differences and no small sub-rows (the layout notes, section 15). Those live in
     table_app_headline_diffs."""
     _need(gen.SEED_IDENTITY, gen.REGIMES, gen.ANSWER_F1)
     gen.table_headline(tmp_path)
@@ -1845,7 +1919,7 @@ def test_table_seeds_prints_every_headline_row_per_seed(gen, tmp_path):
 
 # "question pairs" since 2026-09-24 (was "question pairs, pooled export", 9dfb71d): the main text
 # no longer defines "pooled export", so the main table must not print it. The other labels since the
-# user's round-2 review (the coordinator's redirect of 2026-09-24 night, after INBOX_FOR_PAPER_LANE
+# user's round-2 review (the authors' redirect of 2026-09-24 night, after the layout notes,
 # section 14, item 3): sec 5.5 reads the table as what each stage of the training teaches.
 MECHANISM_MAIN_ROWS = (
     "same model, prompted",
@@ -1893,12 +1967,12 @@ MECHANISM_MAIN_HEADER = (
 
 
 def test_table_mechanism_main_prints_one_number_per_cell_in_two_suite_groups(gen, tmp_path):
-    """The user's round 2 (coordinator's redirect, 2026-09-24 night): no "/" pairs. Two column groups,
+    """round 2 (authors' redirect, 2026-09-24 night): no "/" pairs. Two column groups,
     MuSiQue then StrategyQA, each of four columns with a rule under its name; the six rows under their
     new labels; and every number the same printed string as the half of the e8aac18 pair it came from
     (the gains were already one per suite).
 
-    Since 2026-09-25 (INBOX_FOR_PAPER_LANE section 15) some cells carry a bold wrapper; the number
+    Since 2026-09-25 (the layout notes, section 15) some cells carry a bold wrapper; the number
     inside it is compared here, and where the bold lands is pinned by
     test_table_mechanism_main_bolds_the_largest_printed_value_per_column."""
     _need(gen.BCA_CELLS, gen.APPENDIX_TRAINING, gen.DEV_SEED_GATE)
@@ -1957,7 +2031,7 @@ def test_table_mechanism_main_is_six_point_rows_read_from_the_appendix_rows(gen,
     """At most six rows, one line each, points only; every value is the appendix version's value
     for the same row.
 
-    REQUIREMENT CHANGED 2026-09-25 (INBOX_FOR_PAPER_LANE section 15): this test banned bold ("no
+    REQUIREMENT CHANGED 2026-09-25 (the layout notes, section 15): this test banned bold ("no
     bold"); the user now asks for the largest value per column in bold. The ban on \\mathbf and
     \\textbf is dropped here, and the bold cells are pinned, exactly, by
     test_table_mechanism_main_bolds_the_largest_printed_value_per_column."""
@@ -1991,7 +2065,7 @@ def test_mechanism_header_names_the_gate_rule_not_equal_spend(gen, tmp_path, fn)
     trained arm's length or its own end), not the paper's equal spend (both at the lower count): on the
     same held-out runs the two read +0.128 and +0.112. Neither header may call them equal spend.
 
-    The REQUIREMENT CHANGED for the main-text table on the user's round-2 comments (INBOX_FOR_PAPER_LANE
+    The REQUIREMENT CHANGED for the main-text table on round 2 comments (the layout notes,
     section 14, item 3): its header "gate-matched gain" read as unclear, and its caption already says the
     coverage gain is against the same model, prompted, at a matched spend, so the header is now "coverage
     gain". The appendix table keeps "gate-matched", where the rule is spelled out."""
@@ -2023,7 +2097,7 @@ def test_table_mechanism_main_refuses_when_the_appendix_row_moves(gen, tmp_path,
         gen.table_mechanism_main(tmp_path / "out")
 
 
-# Table 3's bold cells (INBOX_FOR_PAPER_LANE section 15): per suite and column, the rows printing the
+# Table 3's bold cells (the layout notes, section 15): per suite and column, the rows printing the
 # largest value across all six rows, read off Table 3 as committed at bc1035f (the derivation below
 # recomputes these from that file). The same model's "---" gain takes no part; asks is never bold.
 MECHANISM_MAIN_BOLD = {
@@ -2136,7 +2210,7 @@ def test_table_mechanism_main_bolds_every_tied_maximum(gen, tmp_path, monkeypatc
 
 # ------------------------------------------------- reader terms in the main figures (G3, G4)
 
-# The terms the main text uses for the arms (the main-text owner's G3 list), and the older names
+# The terms the main text uses for the arms (the authors' G3 list), and the older names
 # they replace, which must not be printed in a main figure any more.
 ARM_TERMS = (
     "the trained questioner",
@@ -2241,7 +2315,7 @@ def test_fig12_refuses_a_frames_record_whose_checks_failed(gen, tmp_path, monkey
 
 
 def test_fig13_prints_no_levels_no_suptitle_and_no_questions_panel(gen, tmp_path, monkeypatch):
-    """The REQUIREMENT CHANGED on the user's round-2 comments (INBOX_FOR_PAPER_LANE section 14, item 2;
+    """The REQUIREMENT CHANGED on round 2 comments (the layout notes, section 14, item 2;
     this replaces the test that required the level pairs "13 → 34" beside each point). The prose gives
     the levels, so the figure prints none and has no suptitle. The questions-per-dialogue panel is
     dropped (that result stays in the prose), and nothing is drawn per successful task: dividing by
@@ -2271,7 +2345,7 @@ def test_fig8_recipe_names_the_datasets(gen, tmp_path):
     assert "MuSiQue" in text and "StrategyQA" in text
 
 
-# ------------------------------------------------- rounding (main-text owner, 2026-09-23)
+# ------------------------------------------------- rounding (2026-09-23)
 
 
 def test_printed_values_round_half_up_on_the_exact_decimal(gen):
@@ -2290,7 +2364,7 @@ def test_printed_values_round_half_up_on_the_exact_decimal(gen):
     assert gen._ci3((0.0005, 0.2175)) == r"{\scriptsize $[+0.001, +0.218]$}"
 
 
-# ------------------------------------------------- percentage points (the user's comment, 2026-09-24)
+# ------------------------------------------------- percentage points
 
 
 def _shift_point(s: str) -> str:
@@ -2377,7 +2451,7 @@ def test_table_app_headline_diffs_prints_proportions_in_points_and_counts_as_bef
     3-decimal value printed before; breadth (lines) and deepest need resolved (levels) print exactly
     as before.
 
-    REQUIREMENT MOVED 2026-09-25 (INBOX_FOR_PAPER_LANE section 15): asked of table_headline until
+    REQUIREMENT MOVED 2026-09-25 (the layout notes, section 15): asked of table_headline until
     then, which printed these differences with a level line ("89.5 / 78.3") and a question line. The
     differences now live in the appendix copy, without those two lines; the levels and the question
     counts are Table 2's cells (test_table_headline_prints_every_level_as_its_provenance_level)."""
@@ -2452,7 +2526,7 @@ def test_table_mechanism_main_prints_gains_in_points_and_rates_in_percent(gen, t
     seed1 = values["final stage, seed 1"]
     assert gen._fmt(seed1["musique"]["p_stop_given_done"], 4) == "0.4272"
     assert rows["final stage, seed 1"].split(" & ")[2] == "42.7"
-    # the appendix table keeps the 0.X scale (the paper lane decides the appendix separately)
+    # the appendix table keeps the 0.X scale (the paper decides the appendix separately)
     app = (tmp_path / "table2_mechanism.tex").read_text()
     assert "0.427/0.546" in app and "42.7/54.6" not in app
 
@@ -2630,11 +2704,11 @@ MAIN_PAGES_AT_1B1DD08 = {
     "fig12_comparators": (403.2925, 171.418125),
     "fig13_tau2": (403.1155177239, 162.742125),
 }
-# The user's round 2 (INBOX_FOR_PAPER_LANE section 14, and the coordinator's redirect after the user
+# round 2 (the layout notes, section 14, and the authors' redirect after the user
 # read the interim PDF): Figure 2's two parts, fig2_frontier_recipe (a) and fig12_comparators (b), sit
 # in one float, each at width=\linewidth, "the same width, with matching font sizes"; Figure 4 is at
 # \linewidth too. \textwidth is 5.5in = 397.5pt = 396.0bp, so a page 396.0bp wide prints 1:1 and its
-# 8pt type prints at 8pt. The 9-page trim (main-text owner, 2026-09-24): each part of Figure 2 about
+# 8pt type prints at 8pt. The 9-page trim (2026-09-24): each part of Figure 2 about
 # 15% shorter than it printed under its 1b1dd08 box at \linewidth (193.1 -> 164bp, 168.3 -> 143bp),
 # its fonts unchanged; Figure 4 at most 110bp (the redirect; it printed 159.9bp).
 LINEWIDTH_BP = 396.0
@@ -2644,7 +2718,7 @@ MAIN_PAGES_ROUND2 = {
     "fig12_comparators": (LINEWIDTH_BP, 143.0),
     "fig13_tau2": (LINEWIDTH_BP, TAU2_PAGE_MAX_BP),
 }
-# The user, 2026-09-25: Figure 2 at width=0.88\linewidth, with its type at 8pt and its part letters at
+# 2026-09-25: Figure 2 at width=0.88\linewidth, with its type at 8pt and its part letters at
 # 9pt AS PRINTED, and each part printing exactly as tall as its round-2 page printed at that width
 # (164 x 0.88 = 144.32bp, 143 x 0.88 = 125.84bp). So each part is laid out on a page 0.88 x 396.0 =
 # 348.48bp wide, which that placement prints 1:1. A REQUIREMENT CHANGE: the round-2 pages above are
@@ -2667,7 +2741,7 @@ def _media_box(pdf: Path) -> tuple[float, float]:
 
 
 def test_main_figures_print_1to1_where_placed_and_trimmed(gen, tmp_path):
-    """The user, 2026-09-25: Figure 2 at 0.88\\linewidth with its type at 8pt as printed. Each part of
+    """2026-09-25: Figure 2 at 0.88\\linewidth with its type at 8pt as printed. Each part of
     Figure 2 is written on a page 348.48bp wide (0.88 x 396.0, so placed 1:1) and exactly 0.88 of its
     round-2 height (144.32 and 125.84bp, the heights it printed at before this change); Figure 4 stays
     on its 396.0bp page (\\linewidth), at most 110bp. The 9-page trim still holds: each part of Figure 2
@@ -2860,7 +2934,7 @@ def _marker_edge_clearance_pt(fig) -> float:
 
 
 def test_fig12_rows_clear_each_other_and_the_panel_edges(gen, tmp_path, monkeypatch):
-    """The user, 2026-09-25: Figure 2(b) on a page 17.16bp shorter, its type still 8pt. A fit that only
+    """2026-09-25: Figure 2(b) on a page 17.16bp shorter, its type still 8pt. A fit that only
     shrank the panels set the six rows 7.0pt apart: the descenders of "prompted" touched the
     superscript of "PAR$^2$-RAG" in the row below (0.0pt of white at 600 dpi; 2.64pt at 396 x 143),
     and matplotlib's 5% margin set the outer markers' edges 0.62pt past the panels' top and bottom,
@@ -2912,7 +2986,7 @@ def test_table_headline_prints_levels_over_the_pairing_beside_its_deltas(gen, tm
     record its delta comes from, over the same paired tasks, so the two levels difference to the
     delta.
 
-    REQUIREMENT CHANGED 2026-09-25 (INBOX_FOR_PAPER_LANE section 15): Table 2 prints the levels as its
+    REQUIREMENT CHANGED 2026-09-25 (the layout notes, section 15): Table 2 prints the levels as its
     cells (Baseline, then Q&D), no longer on a level line under the coverage row; the deltas are in the
     appendix copy. The first row's MuSiQue pair is read here from table1_by_seed.json directly."""
     _need(gen.SEED_IDENTITY, gen.REGIMES, gen.ANSWER_F1)
@@ -3302,7 +3376,7 @@ def test_fig6_titles_name_what_is_plotted_not_a_claim(gen, tmp_path):
 
 def test_fig10_plots_percent_in_figure_2as_order_and_words(gen, tmp_path, monkeypatch):
     """Figure 2(a) orders and names the arms, and the x-axis is the ceiling. The share is drawn in
-    percent, the unit its caption and the main-text sentence print (the paper lane kept percent for
+    percent, the unit its caption and the main-text sentence print (the paper kept percent for
     this figure rather than move both texts to fractions before the freeze). Each drawn curve is the
     record's share times 100."""
     _need(gen.FRONTIER_RECIPE, gen.FRONTIER_MUSIQUE, gen.FRONTIER_STRATEGYQA, gen.FRONTIER_FRAMES)

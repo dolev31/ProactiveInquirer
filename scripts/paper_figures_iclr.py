@@ -58,12 +58,15 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from statistics import stdev
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import duckdb
 
 REPO = Path(__file__).resolve().parents[1]
 TOOL = "scripts/paper_figures_iclr.py"
+# The --only name of an asset whose id does not start with it (provenance names the command).
+ONLY_NAME = {"fig13_tau2_se": "fig13se"}
 # SEED 0 IS NOT DRAWN in the main-text assets (author decision 2026-09-23): the resumed run is
 # disclosed once where the questioner is defined and read in one appendix section. Every lock that
 # reproduces a published seed-0 value still runs; only the drawing and the printing stop.
@@ -141,7 +144,7 @@ def provenance(
     files = {rel(p): sha256_file(p) for p in sorted(set(sources))}
     body: dict[str, Any] = {
         "asset_id": asset_id,
-        "tool": f"{TOOL} --only {asset_id.split('_')[0]}",
+        "tool": f"{TOOL} --only {ONLY_NAME.get(asset_id, asset_id.split('_')[0])}",
         "inputs": files,
         "inputs_hash": hashlib.sha256(
             json.dumps(sorted(files.items()), sort_keys=True).encode()
@@ -173,7 +176,7 @@ MARKERS = ("o", "s", "^", "D", "v", "P", "X")
 GREY = "#8C8C8C"
 INK = "#000000"
 
-# The reader words for the arms (the main-text owner's G3 terms; the main text writes the 120B model
+# The reader words for the arms (the authors' G3 terms; the main text writes the 120B model
 # as GPT-OSS-120B, and keeps lowercase gpt-oss-120b for code pins).
 ARM_TERM = {
     "trained": "the trained questioner",
@@ -217,7 +220,7 @@ def _mpl():
 # The page box (MediaBox, points) of each main-text figure as the main text was typeset with it at
 # 1b1dd08. The paper places these at a fixed fraction of \linewidth, so a page that moved by a
 # fraction of a point would rescale the figure and move the text around it, and a label edit must
-# not do that (the user, 2026-09-24). A tight box cannot hold the size by itself: it is the extent
+# not do that. A tight box cannot hold the size by itself: it is the extent
 # of the drawn text as the PDF renderer measures it, which moves with every label. So the content
 # is laid out and centred in a pinned box (MAIN_PAGE_PT), and a figure whose content does not fit is
 # refused. The 1b1dd08 boxes are kept here as the record the round-2 boxes below are measured from.
@@ -226,18 +229,18 @@ MAIN_PAGE_PT_1B1DD08: dict[str, tuple[float, float]] = {
     "fig12_comparators": (403.2925, 171.418125),
     "fig13_tau2": (403.1155177239, 162.742125),
 }
-# The user's round 2 (INBOX_FOR_PAPER_LANE section 14, and the redirect after the user read the
+# round 2 (the layout notes, section 14, and the redirect after the user read the
 # interim PDF): Figure 2's two parts, fig2_frontier_recipe (a) and fig12_comparators (b), sit in one
 # float, each at width=\linewidth, "the same width, with matching font sizes"; Figure 4 is at
 # \linewidth too. \textwidth is 5.5in = 397.5pt = 396.0bp, so every box is now 396.0bp wide and prints
 # 1:1 (8pt type prints at 8pt; the 1b1dd08 boxes printed at 1.0099, 0.9819 and 0.9823). The content is
-# laid out at that width (figsize 5.5in), not scaled into it. Heights: the 9-page trim (main-text
-# owner, 2026-09-24) cuts each part of Figure 2 by about 15% of what it printed at \linewidth under
+# laid out at that width (figsize 5.5in), not scaled into it. Heights: the 9-page trim (the authors,
+# 2026-09-24) cuts each part of Figure 2 by about 15% of what it printed at \linewidth under
 # its 1b1dd08 box (193.1 -> 164bp, 168.3 -> 143bp), fonts unchanged; Figure 4 is at most 110bp (the
 # redirect; it printed 159.9bp).
 LINEWIDTH_BP = 396.0
 TAU2_PAGE_H_BP = 110.0
-# The user, 2026-09-25: Figure 2 at width=0.88\linewidth, its type at 8pt and its part letters at 9pt
+# 2026-09-25: Figure 2 at width=0.88\linewidth, its type at 8pt and its part letters at 9pt
 # AS PRINTED. On the round-2 pages (396.0 x 164 and 396.0 x 143bp) that placement printed 8pt type at
 # 7.04pt and the letters at 7.92pt. So both parts are laid out at the placed width, 0.88 x 396.0 =
 # 348.48bp (4.84in), not scaled into it, and print 1:1; each keeps the height it printed at before
@@ -249,6 +252,9 @@ MAIN_PAGE_PT: dict[str, tuple[float, float]] = {
     "fig12_comparators": (FIG2_PARTS_W_BP, 125.84),
     "fig13_tau2": (LINEWIDTH_BP, TAU2_PAGE_H_BP),
 }
+# The public copy of Figure 3 (README, project page) with standard-error bars,
+# on the paper figure's own page so the two read at the same size. Not typeset in the paper.
+MAIN_PAGE_PT["fig13_tau2_se"] = MAIN_PAGE_PT["fig13_tau2"]
 
 
 @contextmanager
@@ -275,7 +281,7 @@ PANEL_LABEL_PT = 9  # the bold (a) and (b) of Figure 2's two stacked parts
 
 
 def _panel_label(fig, axes, letter: str, beside=None) -> Any:
-    """Set a part's letter in bold at the figure's top left (reviewer 2026-09-24: Figure 2 is two
+    """Set a part's letter in bold at the figure's top left (2026-09-24: Figure 2 is two
     PDFs stacked, and its caption's (a) and (b) had nothing on the page to point at).
 
     Left-aligned on the leftmost drawn edge of the panels (the outer axis label or tick labels), its
@@ -909,7 +915,7 @@ def _drawn_marks(ax) -> tuple[list, list]:
 
 
 def _mark_ceilings(ax, fig, points) -> list[dict]:
-    """Tie each of the trained questioner's points to its ceiling (reviewer 2026-09-24).
+    """Tie each of the trained questioner's points to its ceiling (2026-09-24).
 
     `points` is the trained questioner's five (cap, x, y) in ceiling order. They sit within a few
     typographic points of each other on StrategyQA and FRAMES, so a number beside each would
@@ -1045,7 +1051,7 @@ def _mark_ceilings(ax, fig, points) -> list[dict]:
     return out
 
 
-# Figure 2(a)'s layout for the 9-page trim (main-text owner, 2026-09-24): the figure's height
+# Figure 2(a)'s layout for the 9-page trim (2026-09-24): the figure's height
 # (inches; it was 2.2), the y-axis padding around the data (it was 0.10 of the range) and the legend's
 # distance above the panels' titles (points). The content fills the 144.32bp page (MAIN_PAGE_PT) to
 # within a point: the height was 1.945 on the 396.0 x 164bp page, and at 0.88\linewidth (the user,
@@ -1055,7 +1061,7 @@ def _mark_ceilings(ax, fig, points) -> list[dict]:
 FIG2_H_IN = 1.575
 FIG2_Y_MARGIN = 0.04
 FIG2_LEGEND_GAP_PT = 2.0
-# Both parts of Figure 2 at 0.88\linewidth (the user, 2026-09-25): 8pt type on pages 0.88 as tall as
+# Both parts of Figure 2 at 0.88\linewidth: 8pt type on pages 0.88 as tall as
 # before leaves the panels less height, and it goes back to them from the white around the text: the
 # panel titles' pad and the x-axis labels' pad, points (they were the rcParams' 6 and 4). One value
 # in both parts, so the stacked parts set their titles and axis labels alike.
@@ -1210,7 +1216,7 @@ def fig2_frontier_recipe(out: Path) -> list[Path]:
         ax.set_ylabel("answer correctness (%)")
         ax.set_xlim(left=0)
         ax.margins(x=0.08, y=FIG2_Y_MARGIN)
-    # Coverage and answer correctness in percent (the user's comment, 2026-09-24). The drawn values
+    # Coverage and answer correctness in percent. The drawn values
     # stay the records' fractions, so `values` and the ceiling numbers' data anchors are unchanged.
     for ax in axes:
         _axis_in_points(ax.yaxis)
@@ -2036,7 +2042,7 @@ def _fmt(x: float, places: int, sign: bool = False) -> str:
     """THE one formatter for a printed table value: rounded HALF UP on the exact decimal the value
     reads as (its repr), never on its binary expansion. 0.2175 is exactly 87/400, and the nearest
     double is 0.21749999999999999, so f"{x:.3f}" prints 0.217 where the paper's rule prints 0.218
-    (main-text owner, 2026-09-23)."""
+    (2026-09-23)."""
     d = Decimal(repr(float(x))).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
     return format(d, "+f" if sign else "f")
 
@@ -2065,7 +2071,7 @@ def _pts(x: float, sign: bool = False, places: int = 3) -> str:
     x*100 ("+0.112" -> "+11.2", "-0.035" -> "-3.5", "+0.009" -> "+0.9", "0.13" at two places ->
     "13"). So every value stays digit-identical to the fraction the paper printed before, and a
     value whose 4-dp display is a tie (0.15246... shows 0.1525, prints 0.152) reads 15.2, not the
-    15.3 a second rounding of the display would give (the user's comment, 2026-09-24)."""
+    15.3 a second rounding of the display would give."""
     return format(Decimal(_fmt(x, places, sign=sign)).scaleb(2), "+f" if sign else "f")
 
 
@@ -2544,7 +2550,7 @@ def table2_mechanism(out: Path) -> list[Path]:
 
 # The main-text version of tab:mechanism: printed label -> the appendix version's row (its
 # provenance key). Six rows, points only; the intervals and the other rows stay in the appendix.
-# The labels since the user's round 2 (INBOX_FOR_PAPER_LANE section 14, item 3, and the redirect
+# The labels since round 2 (the layout notes, section 14, item 3, and the redirect
 # after the interim PDF): sec 5.5 reads the table as what each stage of the training teaches. Until
 # then "imitation reference", "stop contrasts only" and "final stage (both kinds), seed 1/2".
 MECHANISM_MAIN_SOURCE = {
@@ -2635,7 +2641,7 @@ def table_mechanism_main(out: Path) -> list[Path]:
             ]
         printed[label] = groups
         drawn[label] = cells
-    # Bold (INBOX_FOR_PAPER_LANE section 15, the user's request): per suite, in the gain, stop | done
+    # Bold (the layout notes, section 15): per suite, in the gain, stop | done
     # and ask | not done columns, the largest PRINTED value across the six rows, since the printed
     # string is what the reader compares; every tied maximum is bold. The same model's "---" gain
     # takes no part, and asks is never bold. It marks a leader, not a tested difference.
@@ -3028,7 +3034,7 @@ def _task_question(task_id: str) -> str:
 
 # Typographic characters a recorded model string carries, and the TeX that prints them. The paper
 # sets T1 Times, which drops U+201C, U+201D and U+2019 WITHOUT an error (request 1a from the
-# main-text owner), so every such character is written as TeX's own ligature instead.
+# authors), so every such character is written as TeX's own ligature instead.
 TEX_TYPOGRAPHY = (
     ("“", "``"),
     ("”", "''"),
@@ -6041,7 +6047,7 @@ def _headline_cells() -> dict[str, Any]:
 # (table_app_headline_diffs) prints every row but the question line, and table_seeds prints all of
 # them per seed. The level line Table 2 printed under the coverage row (HEADLINE_LEVEL_ROWS until
 # 2026-09-25) and the question line are gone from the appendix copy: the levels and the question
-# counts are Table 2's own cells now (INBOX_FOR_PAPER_LANE section 15).
+# counts are Table 2's own cells now (the layout notes, section 15).
 HEADLINE_ROWS: tuple[tuple[str, str | None, str], ...] = (
     *(
         ("equal", f"equal::same::{SEED_KEY[m]}", label)
@@ -6056,7 +6062,7 @@ HEADLINE_ROWS: tuple[tuple[str, str | None, str], ...] = (
 HEADLINE_BLOCKS = {
     "equal": r"Equal spend: both arms at the lower of their two question counts",
     # "..., ceiling of eight calls" until 2026-09-24 night: sec 4 now defines the own stop "with at
-    # most eight calls", and the main text no longer says "ceiling" (main-text owner)
+    # most eight calls", and the main text no longer says "ceiling" (authors)
     "own": r"Own stop: each arm stops itself, with at most eight calls",
 }
 # The rows whose quantity is a proportion print in percentage points, their levels in percent (the
@@ -6121,7 +6127,7 @@ def table_app_headline_diffs(out: Path) -> list[Path]:
 
     This is Table 2 as the main text printed it until 2026-09-25 (bc1035f), less its two small
     sub-rows: the user moved the differences here and put both arms' levels in the main table
-    (INBOX_FOR_PAPER_LANE section 15), so the level line and the question line would print what Table
+    (the layout notes, section 15), so the level line and the question line would print what Table
     2 now prints. Every cell is read through _headline_cells, the loaders Table 2 uses (Table 1's rows
     from table1_by_seed.json, the gpt-oss-120b and own-stop coverage rows from regimes.json, the
     answer row from answer_f1_by_seed.json, which reproduces the per-seed values section 5.5 prints
@@ -6176,10 +6182,10 @@ def table_app_headline_diffs(out: Path) -> list[Path]:
     return _emit_tex(out, "table_app_headline_diffs", "\n".join(lines) + "\n", prov)
 
 
-# Table 2 since 2026-09-25 (INBOX_FOR_PAPER_LANE section 15, the user's request): both arms' levels
+# Table 2 since 2026-09-25 (the layout notes, section 15): both arms' levels
 # side by side, Baseline then Q&D under each suite, in two blocks each opened by an italic label
 # spanning the table; no differences, intervals or marks (those are table_app_headline_diffs). The
-# main-text owner chose this layout (2026-09-25) over a four-block one that set each comparator in a
+# authors chose this layout (2026-09-25) over a four-block one that set each comparator in a
 # block of its own and measured 201.0pt at \small, past the page's room. A row that names GPT-OSS-120B
 # compares against it: its Baseline cell is the 120B model's level. (block label, ((row label, row
 # id), ...)); a row id is a cell key of _headline_cells without its suite, or
@@ -6313,7 +6319,7 @@ def table_headline(out: Path) -> list[Path]:
         "prompted, except in the rows that name GPT-OSS-120B, where it is the 120B model (cells "
         "equal::teacher and own::teacher, asks_trained_same_teacher teacher); rows at "
         "\\arraystretch " + HEADLINE_STRETCH + " inside a group that closes with the table. Chosen "
-        "by the main-text owner on 2026-09-25 over a four-block layout (201.0pt at \\small)"
+        "by the authors on 2026-09-25 over a four-block layout (201.0pt at \\small)"
     )
     prov["printed"] = printed
     prov["printed_units"] = {
@@ -6390,7 +6396,7 @@ FIG2_PARTS_CONTENT_W_PT = 344.1831
 # Part (b)'s figure height, inches: its content fills the 125.84bp page (MAIN_PAGE_PT) to within a
 # point. It was 2.25 (2.2 at the width fit), then 1.85 for the 9-page trim on the 143bp page.
 FIG12_H_IN = 1.61
-# Part (b)'s rows at 0.88\linewidth (the user, 2026-09-25). Its page is 17.16bp shorter than the 143bp
+# Part (b)'s rows at 0.88\linewidth. Its page is 17.16bp shorter than the 143bp
 # one while its type stays 8pt, and a fit that only shrank the panels set the six rows 7.0pt apart, so
 # the descenders of "prompted" touched the superscript of "PAR^2-RAG" below them (0.0pt of white at
 # 600 dpi; 2.64pt at 396 x 143). Besides the pads above, the height goes back to the rows from the gap
@@ -6484,7 +6490,7 @@ def fig12_comparators(out: Path) -> list[Path]:
         else:
             ax.set_xlim(-0.08, 0.17)
             ax.set_xlabel("coverage,\nequal spend", **xlabel)
-        # differences in percentage points (the user's comment, 2026-09-24); drawn as fractions
+        # differences in percentage points; drawn as fractions
         _axis_in_points(ax.xaxis)
     # The comparator's reader name (G3): the 8B base is "the same model", the 120B model is written
     # GPT-OSS-120B as the main text writes it. The group keys stay the records' own.
@@ -6691,10 +6697,19 @@ def _tau2_record(path: Path, comparator_model: str) -> dict[str, Any]:
             pi = block["printed_interval"]
             if (pi["n_boot"], pi["seed"]) != (10000, 0):
                 raise Mismatch(f"{where}: {key} {metric}: printed interval {pi}. NOT DRAWING.")
+            deltas = list(block["task_deltas"].values())
+            if len(deltas) != block["n_tasks"]:
+                raise Mismatch(
+                    f"{where}: {key} {metric}: {len(deltas)} task deltas for n_tasks "
+                    f"{block['n_tasks']}. NOT DRAWING."
+                )
             rows[key][metric] = {
                 "point": block["mean_delta"],
                 "ci_lo": pi["lo"],
                 "ci_hi": pi["hi"],
+                # the standard error of that mean over tasks: the sample standard deviation of the
+                # pooled task deltas over sqrt(n_tasks), the unit the BCa interval resamples
+                "se": stdev(deltas) / len(deltas) ** 0.5,
                 "n_boot": pi["n_boot"],
                 "boot_seed": pi["seed"],
                 "n_tasks": block["n_tasks"],
@@ -6732,11 +6747,16 @@ def _tau2_record(path: Path, comparator_model: str) -> dict[str, Any]:
     return {"rows": rows, "meta": meta, "trained_levels": trained_levels}
 
 
-def fig13_tau2(out: Path) -> list[Path]:
+def fig13_tau2(out: Path, bars: str = "bca95") -> list[Path]:
     """The trained questioner in a customer-service agent: task success and the customer's follow-up
     turns per dialogue, against the same model, prompted, and against GPT-OSS-120B, prompted.
 
-    Redesigned on the user's round-2 comments (INBOX_FOR_PAPER_LANE section 14, item 2, and the
+    `bars` is what the error bars draw: "bca95", the records' printed 95% BCa intervals, which the
+    paper's Figure 3 typesets (fig13_tau2); or "se", +-1 standard error of the mean over tasks, the
+    public copy (fig13_tau2_se). The points
+    and everything else are the same in both.
+
+    Redesigned on round 2 comments (the layout notes, section 14, item 2, and the
     redirect after the interim PDF: at most 110bp tall). Two panels, never a second y-axis: task
     success difference in percentage points (left) and the follow-up turns difference, in turns
     (right, the declared primary endpoint, its direction marked). One row per suite and prompt
@@ -6749,6 +6769,15 @@ def fig13_tau2(out: Path) -> list[Path]:
     declare). paper_levels.json is no longer read: it carried the success levels, which are gone.
     """
     from matplotlib.ticker import MultipleLocator
+
+    if bars not in TAU2_BARS:
+        raise ValueError(f"bars={bars!r}, not one of {sorted(TAU2_BARS)}")
+    asset_id = TAU2_BARS[bars]["asset_id"]
+
+    def extent(c: Mapping[str, float]) -> tuple[float, float]:
+        if bars == "se":
+            return c["point"] - c["se"], c["point"] + c["se"]
+        return c["ci_lo"], c["ci_hi"]
 
     got = {
         who: _tau2_record(TAU2_READER if who == "same" else TAU2_READER_120B, model)
@@ -6780,10 +6809,11 @@ def fig13_tau2(out: Path) -> list[Path]:
             st = ARM_STYLE[style_key]
             for key, _ in TAU2_ROWS:
                 c = rows[key][who][metric]
+                lo, hi = extent(c)
                 ax.errorbar(
                     [c["point"]],
                     [ys[key] + TAU2_OFFSET[who]],
-                    xerr=[[c["point"] - c["ci_lo"]], [c["ci_hi"] - c["point"]]],
+                    xerr=[[c["point"] - lo], [hi - c["point"]]],
                     fmt=st["marker"],
                     ms=st["ms"],
                     color=st["color"],
@@ -6791,8 +6821,8 @@ def fig13_tau2(out: Path) -> list[Path]:
                     capsize=1.5,
                     zorder=3,
                 )
-        lo = min(rows[k][w][metric]["ci_lo"] for k in rows for w in got)
-        hi = max(rows[k][w][metric]["ci_hi"] for k in rows for w in got)
+        lo = min(extent(rows[k][w][metric])[0] for k in rows for w in got)
+        hi = max(extent(rows[k][w][metric])[1] for k in rows for w in got)
         pad = 0.06 * (hi - lo)
         ax.set_xlim(min(lo, 0.0) - pad, max(hi, 0.0) + pad)
         ax.set_xlabel(xlabel, labelpad=2.0)
@@ -6834,17 +6864,23 @@ def fig13_tau2(out: Path) -> list[Path]:
     layout = _tau2_layout(fig, axes, legend, lead)
     note = _tau2_direction_note(fig, axes[1])
     prov = provenance(
-        asset_id="fig13_tau2",
+        asset_id=asset_id,
         sources=[TAU2_READER, TAU2_READER_120B],
         query=(
             "per record: pooled[<suite>::<variant>].guard.task_level (task success) and "
             "pooled[...].secondary['follow-up user turns'] (follow-up user turns per dialogue, "
             "equal to pooled[...].task_level, the declared primary): mean_delta and "
             "printed_interval (BCa over tasks, 10,000 resamples, seed 0; training seeds pooled "
-            "within the task, pair_mean); each read as trained minus comparator only after "
-            "_tau2_record checked the record's own fields (values.records[*].direction)"
+            "within the task, pair_mean), and the standard error of mean_delta over tasks "
+            "(stdev of task_deltas / sqrt(n_tasks)); each read as trained minus comparator only "
+            "after _tau2_record checked the record's own fields (values.records[*].direction). "
+            f"Bars drawn: {TAU2_BARS[bars]['drawn']}"
         ),
-        values={"rows": rows, "records": {who: got[who]["meta"] for who in got}},
+        values={
+            "rows": rows,
+            "records": {who: got[who]["meta"] for who in got},
+            "bars": bars,
+        },
         extra={
             "n": "25 retail and 17 airline tasks; 1,224 units in the same-model record and 1,632 "
             "in the 120B record (its 408 comparator units added), one code version ee9afda2",
@@ -6865,7 +6901,26 @@ def fig13_tau2(out: Path) -> list[Path]:
             "unchanged. Follow-up turns are counts per dialogue",
         },
     )
-    return _emit_figure(fig, out, "fig13_tau2", prov)
+    return _emit_figure(fig, out, asset_id, prov)
+
+
+# What fig13_tau2's error bars draw, and the asset each choice writes.
+TAU2_BARS = {
+    "bca95": {
+        "asset_id": "fig13_tau2",
+        "drawn": "printed_interval, the 95% BCa interval over tasks (the paper's Figure 3)",
+    },
+    "se": {
+        "asset_id": "fig13_tau2_se",
+        "drawn": "mean_delta +- one standard error over tasks (the public copy; the paper's "
+        "Figure 3 draws the 95% BCa interval)",
+    },
+}
+
+
+def fig13_tau2_se(out: Path) -> list[Path]:
+    """Figure 3 as the README and the project page show it: +-1 standard error over tasks."""
+    return fig13_tau2(out, bars="se")
 
 
 def _tau2_layout(fig, axes, legend, lead) -> dict[str, Any]:
@@ -7531,6 +7586,7 @@ ASSETS: dict[str, Callable[[Path], list[Path]]] = {
     "table_mechanism_main": table_mechanism_main,
     "fig12": fig12_comparators,
     "fig13": fig13_tau2,
+    "fig13se": fig13_tau2_se,
     "fig8": fig8_controls,
     "fig8_recipe": fig8_controls_recipe,
     "fig9": fig9_transfer_tail,
